@@ -1,90 +1,59 @@
-import { useState, type FormEvent } from 'react';
-import { ItemForm } from '../components/ItemForm';
-import type { Item } from '../domain/types';
-import { createItem, deleteItem, listItems, updateItem } from '../lib/api';
-import { useApp } from '../lib/app-context';
-import { formatMoney } from '../lib/brand';
-import { matches } from '../lib/search';
-import { errorText, useLoad } from '../lib/use-load';
+import { useCallback, useEffect, useState } from 'react';
+import shop from '@shop';
+import { errorText, formatMoney, matches } from '../core/format';
+import { listItems, type Item } from '../data/api';
+import { useApp } from '../ui/app-context';
+import { Banner } from '../ui/Banner';
 
-const NONE: Item[] = [];
-
+/** View only for now. Adding and editing arrive in step 2. */
 export function Inventory() {
-  const { brand, flags, role } = useApp();
-  const { data: items, error, loading, reload } = useLoad(listItems, NONE);
+  const { categories } = useApp();
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
-  const [actionError, setActionError] = useState('');
+  const [category, setCategory] = useState('');
 
-  const shown = items.filter((i) => matches(query, i.sku, i.name, i.category));
-
-  function startNew() {
-    setEditing({
-      isNew: true,
-      item: {
-        sku: '', name: '', category: brand.categories[0] ?? '', costPrice: 0, price: 0, stock: 1,
-        isConsigned: false, supplierName: '', consignPercent: null, description: '', imageUrl: '',
-      },
-    });
-  }
-
-  async function save(item: Item) {
-    if (!editing) return;
-    await (editing.isNew ? createItem(item) : updateItem(item, editing.item.stock));
-    setEditing(null);
-    await reload();
-  }
-
-  async function remove(item: Item) {
-    if (!window.confirm(`Delete ${item.name} (${item.sku})?`)) return;
+  const load = useCallback(async () => {
+    setError('');
     try {
-      await deleteItem(item.sku);
-      setActionError('');
-      await reload();
+      setItems(await listItems());
     } catch (e) {
-      setActionError(errorText(e));
+      setError(errorText(e));
     }
-  }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  const all = [...new Set([...categories, ...(items ?? []).map((i) => i.category)])].filter(Boolean);
+  const shown = (items ?? []).filter((i) => (!category || i.category === category) && matches(query, i.name, i.sku, i.category));
 
   return (
-    <section className="stack">
-      <div className="row">
-        <h1>Inventory</h1>
-        <button className="primary" onClick={startNew}>Add item</button>
+    <>
+      <Banner title="Inventory">View only for now. Add and edit items in the current app.</Banner>
+      <div className="filters">
+        <input type="search" aria-label="Search items" placeholder="Search name or code" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories</option>
+          {all.map((c) => <option key={c}>{c}</option>)}
+        </select>
       </div>
-      <input type="search" placeholder="Search name, SKU or category" aria-label="Search items" value={query} onChange={(e: FormEvent<HTMLInputElement>) => setQuery(e.currentTarget.value)} />
-      {(error || actionError) && <p className="error" role="alert">{error || actionError}</p>}
-      {editing && (
-        <ItemForm key={editing.isNew ? 'new' : editing.item.sku} initial={editing.item} isNew={editing.isNew} categories={brand.categories} consignment={flags.consignment} onSave={save} onCancel={() => setEditing(null)} />
+      {error && (
+        <p className="error" role="alert">
+          {error} <button onClick={() => void load()}>Try again</button>
+        </p>
       )}
-      {loading ? (
-        <p>Loading…</p>
-      ) : shown.length === 0 ? (
-        <p className="muted">{items.length ? 'No items match your search.' : 'No items yet. Add your first one.'}</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="items">
-            <thead>
-              <tr><th>SKU</th><th>Name</th><th>Category</th><th className="num">Price</th><th className="num">Stock</th><th /></tr>
-            </thead>
-            <tbody>
-              {shown.map((i) => (
-                <tr key={i.sku}>
-                  <td>{i.sku}</td>
-                  <td className="name">{i.name} {flags.consignment && i.isConsigned && <span className="tag">Consigned</span>}</td>
-                  <td className="category">{i.category}</td>
-                  <td className="num">{formatMoney(i.price, brand)}</td>
-                  <td className="num stock">{i.stock}</td>
-                  <td className="actions">
-                    <button onClick={() => setEditing({ item: i, isNew: false })}>Edit</button>
-                    {role !== 'staff' && <button onClick={() => void remove(i)}>Delete</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+      {!items && !error && <p className="muted">Loading items…</p>}
+      {items && !shown.length && <p className="muted">{items.length ? 'No items match your search.' : 'No items yet. Add them in the current app.'}</p>}
+      <ul className="products">
+        {shown.map((item) => (
+          <li className="card product" key={item.sku}>
+            {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" /> : <div className="no-photo">No photo</div>}
+            <strong>{item.name}</strong>
+            <small className="muted">{[item.sku, item.category, item.condition].filter(Boolean).join(', ')}</small>
+            <span className="price">{formatMoney(item.price, shop.locale, shop.currency)}</span>
+            <small>{item.stock > 0 ? `${item.stock} in stock` : 'Out of stock'}</small>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

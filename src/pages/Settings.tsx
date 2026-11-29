@@ -1,24 +1,31 @@
-import { useState, type FormEvent } from 'react';
-import { saveBrand, saveFlag } from '../lib/api';
-import { useApp } from '../lib/app-context';
-import type { Brand } from '../lib/brand';
-import { FEATURES, FEATURE_KEYS, type FeatureKey } from '../lib/features';
-import { errorText } from '../lib/use-load';
+import { useState } from 'react';
+import shop from '@shop';
+import { FEATURES, FEATURE_KEYS, type FeatureKey } from '../core/features';
+import { errorText } from '../core/format';
+import { saveFlag } from '../data/api';
+import { useApp } from '../ui/app-context';
+import { Banner } from '../ui/Banner';
+
+const SWATCHES = [
+  ['primary', 'Main'],
+  ['primaryDark', 'Dark'],
+  ['secondary', 'Highlight'],
+  ['accent', 'Accent'],
+  ['soft', 'Background'],
+] as const;
 
 export function Settings() {
-  const { brand, flags, role, reload } = useApp();
-  const [form, setForm] = useState<Brand>(brand);
-  const [categories, setCategories] = useState(brand.categories.join(', '));
+  const { flags, isSuperadmin, email, reload } = useApp();
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = <K extends keyof Brand>(key: K, value: Brand[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  async function run(action: () => Promise<void>, done: string) {
+  async function toggle(key: FeatureKey, on: boolean) {
+    if (!window.confirm(`Turn ${FEATURES[key].label} ${on ? 'on' : 'off'}? This also changes the current live app.`)) return;
     setBusy(true);
     try {
-      await action();
+      await saveFlag(key, on, email);
       await reload();
-      setMessage({ text: done, bad: false });
+      setMessage({ text: `${FEATURES[key].label} is now ${on ? 'on' : 'off'}.`, bad: false });
     } catch (e) {
       setMessage({ text: errorText(e), bad: true });
     } finally {
@@ -26,48 +33,43 @@ export function Settings() {
     }
   }
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const list = [...new Set(categories.split(',').map((c) => c.trim()).filter(Boolean))];
-    void run(() => saveBrand({ ...form, categories: list.length ? list : ['General'] }), 'Shop settings saved.');
-  }
-
-  const text = (label: string, key: 'shopName' | 'tagline' | 'logoUrl' | 'currency' | 'locale' | 'invoicePrefix', props: object = {}) => (
-    <label>{label}<input value={form[key]} onChange={(e) => set(key, e.target.value)} {...props} /></label>
-  );
-
   return (
-    <section className="stack">
-      <h1>Settings</h1>
-      {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
-      <form className="card stack" onSubmit={submit}>
+    <>
+      <Banner title="Settings">Shop branding and feature switches.</Banner>
+      <section className="card">
         <h2>Branding</h2>
-        <div className="grid">
-          {text('Shop name', 'shopName', { required: true })}
-          {text('Tagline', 'tagline')}
-          {text('Logo link', 'logoUrl', { type: 'url', placeholder: 'https://' })}
-          <label>Main color<input type="color" value={form.primaryColor} onChange={(e) => set('primaryColor', e.target.value)} /></label>
-          {text('Currency code', 'currency', { required: true, pattern: '[A-Z]{3}' })}
-          {text('Number format (locale)', 'locale', { required: true })}
-          {text('Invoice prefix', 'invoicePrefix', { required: true, pattern: '[A-Za-z0-9]{1,8}' })}
-          <label>Default consignor share %<input type="number" min="0" max="100" required value={form.defaultConsignPercent} onChange={(e) => set('defaultConsignPercent', Number(e.target.value))} /></label>
+        <div className="brand-preview">
+          <img src={shop.logo} alt="" />
+          <div>
+            <strong>{shop.name}</strong>
+            <p className="muted">{shop.tagline}</p>
+          </div>
         </div>
-        <label>Item categories (separate with commas)<input value={categories} onChange={(e) => setCategories(e.target.value)} /></label>
-        <div className="row start"><button className="primary" disabled={busy}>Save branding</button></div>
-      </form>
-
-      {role === 'superadmin' && (
-        <div className="card stack">
-          <h2>Feature switches</h2>
-          <p className="muted">Only the superadmin sees this.</p>
-          {FEATURE_KEYS.map((key: FeatureKey) => (
-            <label key={key} className="switch">
-              <input type="checkbox" checked={flags[key]} disabled={busy} onChange={(e) => { const on = e.target.checked; void run(() => saveFlag(key, on), `${FEATURES[key].label} is now ${on ? 'on' : 'off'}.`); }} />
-              <span><strong>{FEATURES[key].label}</strong><small className="muted">{FEATURES[key].help}</small></span>
-            </label>
+        <div className="swatches">
+          {SWATCHES.map(([key, label]) => (
+            <figure key={key}>
+              <span style={{ background: shop.theme[key] }} />
+              <figcaption>{label}<br />{shop.theme[key]}</figcaption>
+            </figure>
           ))}
         </div>
+        <p className="muted">These come from the shop's settings file and change when the app is published.</p>
+      </section>
+      {isSuperadmin && (
+        <section className="card">
+          <h2>Feature switches</h2>
+          <p className="muted">These are shared with the current live app, so a change here changes it too.</p>
+          {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
+          <div className="grid">
+            {FEATURE_KEYS.map((key) => (
+              <label key={key} className="switch">
+                <input type="checkbox" checked={flags[key]} disabled={busy} onChange={(e) => void toggle(key, e.target.checked)} />
+                {FEATURES[key].label}
+              </label>
+            ))}
+          </div>
+        </section>
       )}
-    </section>
+    </>
   );
 }

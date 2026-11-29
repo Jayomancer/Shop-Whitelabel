@@ -1,6 +1,9 @@
--- 1. In Supabase: Authentication > Users > Add user (your email and password).
--- 2. Put that email below and run this once.
-insert into staff (user_id, role)
-select id, 'superadmin' from auth.users where email = 'you@example.com';
--- Should show one row. If it is empty, the email did not match.
-select * from staff;
+-- Run after creating your login in Supabase > Authentication > Users.
+-- Change the email below, then run this in the SQL Editor.
+insert into public.staff (user_id, role)
+select id, 'superadmin' from auth.users where lower(email) = lower('you@example.com')
+on conflict (user_id) do update set role = 'superadmin';
+
+insert into public.app_superadmins (email)
+select email from auth.users where lower(email) = lower('you@example.com')
+on conflict (email) do nothing;

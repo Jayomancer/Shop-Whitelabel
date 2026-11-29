@@ -1,12 +1,7 @@
 import { createContext, useContext } from 'react';
-import type { Role } from '../domain/types';
-import type { Brand } from './brand';
-import type { Flags } from './features';
+import type { Workspace } from '../data/api';
 
-export interface AppState {
-  role: Role;
-  brand: Brand;
-  flags: Flags;
+export interface AppState extends Workspace {
   reload: () => Promise<void>;
 }
 

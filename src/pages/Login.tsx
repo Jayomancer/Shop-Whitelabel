@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { db } from '../lib/supabase';
+import shop from '@shop';
+import { signInEmail } from '../core/format';
+import { supabase } from '../data/supabase';
 
 export function Login() {
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -11,25 +13,27 @@ export function Login() {
     e.preventDefault();
     setBusy(true);
     setError('');
-    const { error } = await db().auth.signInWithPassword({ email, password });
-    if (error) setError(error.message);
+    const { error } = await supabase.auth.signInWithPassword({ email: signInEmail(name, shop.usernameDomain), password });
+    if (error) setError(error.message === 'Invalid login credentials' ? 'Incorrect email, username or password.' : error.message);
     setBusy(false);
   }
 
   return (
-    <main className="center">
-      <form className="card narrow stack" onSubmit={submit}>
-        <h1>Staff sign in</h1>
+    <main className="signin">
+      <form className="card narrow" onSubmit={submit}>
+        <img src={shop.logo} alt="" />
+        <h1>{shop.name}</h1>
+        <p className="muted">{shop.tagline}</p>
         <label>
-          Email
-          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          Email or username
+          <input autoComplete="username" required value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
           Password
           <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button className="accent" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </main>
   );

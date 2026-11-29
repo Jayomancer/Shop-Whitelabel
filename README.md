@@ -1,38 +1,43 @@
-# Shop (white label) — TypeScript
+# Shop (white label)
 
-Point of sale and inventory for one shop per deployment. Name, logo, color, currency, categories and features are settings, not code.
+One TypeScript app (React and Vite) used by every shop. This branch will become `main`.
 
-## What is in stage 1
+## Shared and separate
 
-Staff sign in, Inventory, Sell (POS), Sales history, branding settings and feature switches.
-
-Not ported yet: online storefront and orders, landing page builder, customers, expenses, reports, consignment settlements, money tracker, referrals, trade offers, barcodes, imports and exports.
-
-## Set up a new shop
-
-1. Create a **new** Supabase project.
-2. SQL Editor: run `supabase/schema.sql`.
-3. Authentication: turn off new user sign-ups, then add your user.
-4. SQL Editor: edit the email in `supabase/first-admin.sql` and run it.
-5. Copy `.env.example` to `.env.local` and fill in the URL and anon key.
-6. `npm install`, then `npm run dev`.
-
-To deploy on Vercel, import the repo and add the same two environment variables.
-
-## Roles
-
-| Role | Can do |
+| Shared by all shops | Separate for each shop |
 | --- | --- |
-| staff | Sell, add and edit items, mark sales as paid |
-| admin | Also delete items, void sales, change branding |
-| superadmin | Also switch features on and off |
+| `src/` app code | `shops/<id>/shop.ts`: name, colors, font, currency, categories |
+| `supabase/migrations/` database updates | `shops/<id>/public/`: logo and pictures |
+| | Its own Supabase project and Vercel project |
+
+Never copy the code for a new shop.
+
+## Add a shop
+
+1. Copy `shops/maxcyn` to `shops/<id>` and edit it. `npm test` checks the settings and that text is readable.
+2. Create a Supabase project, run `supabase/migrations/*.sql` in number order, turn off new sign-ups, add your login, then run `supabase/first-admin.sql` with that email.
+3. Create a Vercel project from this repo and set `VITE_SHOP=<id>`.
+
+`VITE_SHOP_SUPABASE_URL` and `VITE_SHOP_SUPABASE_KEY` optionally point a deployment at a test database. Use public keys only.
+
+## Progress
+
+| Step | Content | State |
+| --- | --- | --- |
+| 1 | Shop settings, branding, feature switches, numbered database updates, sign-in, inventory list (view only) | Done |
+| 2 | Inventory editing, POS, sales, barcodes | Next |
+| 3 | Online store, landing page, orders (including the server functions) | |
+| 4 | Customers, expenses, reports, consignment, money, referrals, trade offers, live selling, admin | |
+
+The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same `maxcyn` database.
 
 ## Rules for new work
 
-- Every feature gets a flag in `src/lib/features.ts` and is enforced in the database where it writes data.
-- Nothing shop-specific is hardcoded; add it to `Brand` in `src/lib/brand.ts`.
-- Use only the type sizes in `src/styles.css`.
+- Every feature is listed in `src/core/features.ts` and has a switch.
+- Nothing shop-specific is written in `src/`; add it to `ShopConfig`.
+- Use only the type sizes defined in `src/styles.css`.
+- Database changes follow `supabase/migrations/README.md`.
 
 ## Checks
 
-`npm test`, `npm run build`, and `supabase/tests/run.sh` (needs a local Postgres).
+`npm test`, `npm run build`, `supabase/tests/run.sh` (needs a local Postgres).
