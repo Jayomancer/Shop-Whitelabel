@@ -30,10 +30,10 @@ export async function sendAlert({ url, key, subject, rows, link, force, to: toOv
     if (!force && url && key && !(await flagOn(url, key))) return { ok: false, reason: 'off' };
     const shop = process.env.SHOP_NAME || config.shopName;
     const to = (toOverride && toOverride.length ? toOverride : String(process.env.ALERT_EMAIL_TO).split(',')).map((x) => x.trim()).filter(Boolean).slice(0, 5);
-    const html = `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;color:#17404A">
+    const html = `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;color:${config.theme.primaryDark}">
 <h2 style="margin:0 0 12px;font-size:18px">${esc(subject)}</h2>
 <table style="border-collapse:collapse;width:100%;font-size:14px">${rows.filter((r) => r && r[1] !== '' && r[1] != null).map((r) => `<tr><td style="padding:6px 10px 6px 0;color:#64748b;vertical-align:top;white-space:nowrap">${esc(r[0])}</td><td style="padding:6px 0;font-weight:600;white-space:pre-wrap">${esc(r[1])}</td></tr>`).join('')}</table>
-${link ? `<p style="margin-top:16px"><a href="${esc(link)}" style="background:#1B8B9B;color:#fff;text-decoration:none;font-weight:800;padding:10px 16px;border-radius:10px;display:inline-block">Open ${esc(shop)}</a></p>` : ''}
+${link ? `<p style="margin-top:16px"><a href="${esc(link)}" style="background:${config.theme.primary};color:#fff;text-decoration:none;font-weight:800;padding:10px 16px;border-radius:10px;display:inline-block">Open ${esc(shop)}</a></p>` : ''}
 <p style="margin-top:18px;font-size:12px;color:#94a3b8">${esc(footer || 'You get this because email alerts are on. Turn them off under Admin → Feature switches.')}</p></div>`;
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 4000);

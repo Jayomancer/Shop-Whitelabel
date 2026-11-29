@@ -1,0 +1,55 @@
+/* Brand layer: loaded last. Colors come from shop.config.js. Font sizes are not changed here. */
+:root{--brand-font:'Fredoka','Baloo 2','Arial Rounded MT Bold',system-ui,sans-serif}
+
+/* Headings use the rounded lettering of the logo */
+#desktopSidebar .jt-sidebar-brand .text-sm,
+.workspace-v29-banner h1,.workspace-v29-banner .customers-v28-title,
+#dashboardView h1,#posView>div:first-child h1,#salesView>div:first-child h1,
+.store-banner-v80-copy h1,.store-shop-head h2,#loginOverlay h2{font-family:var(--brand-font)!important;font-weight:600!important;letter-spacing:.01em!important}
+
+/* Page canvas */
+html:not(.dark) body:not(.public-store-mode){background-color:var(--brand-paper)}
+
+/* Landing page: navy headings with the white outline from the logo; hero art shown whole */
+html body .jtl-champ .jtl-h{text-shadow:0 3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,0 -3px 0 #fff,0 6px 12px rgba(31,47,82,.22)}
+html body .jtl-art.one .a1 img[src$=".jpg"]{object-fit:contain;background:var(--brand-soft)}
+
+/* Admin page banners: navy with a gold edge */
+html body :is(#dashboardView,#posView,#inventoryView,#salesView,#expensesView,#customersView,#reportsView,#consignView,#moneyView,#adminView) .workspace-v29-banner,
+html body .workspace-v29-banner{background:linear-gradient(115deg,var(--brand-dark),var(--brand-primary))!important;border-bottom:4px solid var(--brand-accent)!important}
+
+/* Current tab: gold marker */
+#bottomTabBar .jt-bottom-link.active{box-shadow:inset 0 3px 0 var(--brand-accent)}
+
+/* Storefront banner: sky blue, navy lettering, as in the logo */
+html body .store-banner-v80,html body.public-store-mode #storeView .store-banner-v80{background:var(--brand-soft)!important;border-bottom:4px solid var(--brand-accent)!important}
+html body .store-banner-v80:after{background:rgba(255,255,255,.4)}
+html body .store-banner-v80 .store-banner-v80-copy,html body .store-banner-v80 .store-banner-v80-copy :is(h1,p,div){color:var(--brand-dark)!important}
+html body .store-banner-v80 .store-banner-v80-logo-wrap{border-radius:50%!important;padding:2px!important}
+html body .store-banner-v80 .store-cart-button{background:var(--brand-dark)!important;color:#fff!important;border-color:var(--brand-dark)!important}
+html body .store-banner-v80 .store-cart-button span{background:var(--brand-accent)!important;color:var(--brand-dark)!important}
+
+/* Sign-in */
+html body #loginOverlay{background-color:var(--brand-soft)!important}
+html body #loginOverlay:after{background:var(--brand-secondary)}
+html body #loginOverlay img{height:108px!important;filter:none}
+html body #loginOverlay #loginSubmitBtn{background:var(--brand-accent)!important;color:var(--brand-dark)!important}
+html body #loginOverlay input:focus{box-shadow:3px 3px 0 var(--brand-accent)!important}
+html.dark body #loginOverlay{background-color:var(--brand-night)!important}
+
+/* Gold fills always carry navy text */
+html body .jtl-champ .jtl-btn:not(.alt),html body .jtl-champ .jtl-hero .jtl-btn:not(.alt),html body .jtl-champ .jtl-ic,html body .jtl-champ .jtl-chip:hover,html body .jtl-champ .jtl-chip:hover em,html body .jtl-champ .jtl-line .i,
+html body.jtl-skin .store-v79-hero :is(button,a),html body #jtClosed :is(a,button),html body #jtTradeOv .jtm-go,html body #jtLivePill,html body .jtla .st.on,html body .jcp-pill:not(.alt),html body .jcp-go{color:var(--brand-dark)!important;text-shadow:none!important}
+
+/* Light blue is too pale for white text, so this button uses the main blue */
+html body:not(.public-store-mode) #posView #submitBtn{background:var(--brand-primary)!important}
+
+html body .bg-brand-blue.text-white{background-color:var(--brand-primary)}
+
+/* Keyboard focus */
+:is(button,a,input,select,textarea):focus-visible{outline:3px solid var(--brand-secondary);outline-offset:2px}
+
+/* Dark mode: navy text becomes sky blue so it stays readable */
+html.dark body :is(.text-brand-teal,#customersView .customers-v28-count,.store-kicker,.store-item-count,.store-product-price,.store-cart-item-price,.store-cart-total-row strong,.store-details-price,.store-cart-toast-icon,.online-order-payment-status,.store-builder-kicker,.v81-p-price,.v81-selected-count,.featured-inline-count,.store-section-expand button,.jt-sug .jt-sug-price,.jt-sug-all,.jt-linkbtn,.jt-findimg,.jt-prev-recent,.jt-rel-card .pr,.jt-a-snz:hover,.jt-snz-foot button,.jt-attention-item .go,.store-product-card[data-jtg] .store-product-sku,.store-cart-item-name .jt-cnd,#jtUsageCard a,#customersView td a.jtp-tel,.jtlm a){color:var(--brand-secondary)!important}
+html.dark body #bottomTabBar .jt-bottom-link.active{color:var(--brand-secondary)!important}
+html.dark body #desktopSidebar .jt-sidebar-brand .text-brand-teal{color:var(--brand-secondary)!important}
