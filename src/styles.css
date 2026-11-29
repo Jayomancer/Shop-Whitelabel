@@ -263,3 +263,20 @@ table.items th, table.items td { text-align: left; }
 table.items .changed { border-color: var(--brand-accent); box-shadow: 0 0 0 2px var(--brand-accent); }
 .save-bar.card { position: sticky; top: 8px; z-index: 3; }
 .viewer { width: 100%; max-height: 60dvh; object-fit: contain; border-radius: 8px; background: var(--brand-soft); }
+/* Reports */
+.legend { display: flex; gap: 16px; font-size: var(--fs-small); color: var(--muted); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 4px; }
+.revenue { --series: var(--brand-primary); }
+.profit { --series: #b7791f; }
+.legend i, .bars.pairs span { background: var(--series); }
+.chart-scroll { overflow-x: auto; }
+.bars.pairs { gap: 4px; min-width: 100%; width: max-content; }
+.bars.pairs button { flex: 1 0 16px; flex-direction: row; align-items: flex-end; justify-content: center; gap: 2px; }
+.bars.pairs span { flex: 1; max-width: 24px; }
+.card li.share { flex-wrap: wrap; }
+.share progress { height: 8px; }
+.report-print { font-size: var(--fs-small); }
+.report-print section { margin-top: 16px; }
+.report-print table { font-size: var(--fs-caption); }
+.report-print tr { break-inside: avoid; }
