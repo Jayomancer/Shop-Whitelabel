@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { addMany, addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
 import { errorText, matches } from '../core/format';
 import type { Item } from '../core/items';
+import { orderCounts } from '../core/finance';
 import { cartTotals, groupInvoices, today, toPayload, toStoredDate, type Invoice, type Line, type SaleStatus } from '../core/sales';
 import { listCustomerNames, listItems, listSales, recordSale } from '../data/api';
 import { Banner } from '../ui/Banner';
@@ -22,7 +23,7 @@ export const CART_KEY = 'pos-cart';
 /** How many items the sales screen can list at once. */
 const PAGE_SIZES = [12, 24, 48, 96];
 /** How long the Undo message stays after removing a line or clearing the cart. */
-const UNDO_MS = 5000;
+const UNDO_MS = 3000;
 
 /** The cart survives switching tabs or refreshing, until the sale is saved or the user signs out. */
 function savedCart(): Line[] {
@@ -39,8 +40,15 @@ async function loadPos() {
   return { items, customers };
 }
 
+/** For the order counts in the customer list; the screen works without them. */
+async function loadCounts() {
+  const count = orderCounts(groupInvoices(await listSales()));
+  return { count };
+}
+
 export function Pos() {
   const { data, error: loadError, reload } = useLoad(loadPos);
+  const { data: counts, reload: recount } = useLoad(loadCounts);
   const [cart, setCart] = useState<Line[]>(savedCart);
   const [query, setQuery] = useState('');
   const [size, setSize] = useState(() => {
@@ -58,7 +66,7 @@ export function Pos() {
   const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
   const { flags, role } = useApp();
   const [picking, setPicking] = useState(false);
-  const [removed, setRemoved] = useState<{ text: string; undo: () => void } | null>(null);
+  const [removed, setRemoved] = useState<{ id: number; text: string; undo: () => void } | null>(null);
   const [last, setLast] = useState<Invoice | null>(null);
 
   useEffect(() => {
@@ -79,6 +87,7 @@ export function Pos() {
   const items = data?.items ?? [];
   const found = items.filter((i) => i.stock > 0 && matches(query, i.name, i.sku, i.category));
   const shown = found.slice(0, limit);
+  const filled = cart.length > 0 || customer !== '' || comments !== '' || status !== 'Reserved' || date !== today();
   const units = cart.reduce((sum, l) => sum + (l.quantity || 0), 0);
   const totals = cartTotals(cart.map((l) => ({ ...l, quantity: l.quantity || 0 })));
 
@@ -98,22 +107,28 @@ export function Pos() {
 
   function removeLine(line: Line, index: number) {
     setCart((now) => now.filter((l) => l.sku !== line.sku));
-    setRemoved({ text: `Removed ${line.name}`, undo: () => setCart((now) => restoreLine(now, line, index)) });
+    setRemoved({ id: Date.now(), text: `Removed ${line.name}`, undo: () => setCart((now) => restoreLine(now, line, index)) });
     setError('');
   }
 
-  function clearCart() {
-    const was = { cart, customer, comments };
+  /** Empties the whole sale: items, customer, payment, date and notes. */
+  function clearAll() {
+    const was = { cart, customer, status, date, comments };
     setCart([]);
     setCustomer('');
+    setStatus('Reserved');
+    setDate(today());
     setComments('');
     setError('');
     // Anything added or typed after clearing is kept.
     setRemoved({
-      text: 'Cart cleared',
+      id: Date.now(),
+      text: 'Cleared everything',
       undo: () => {
         setCart((now) => was.cart.reduceRight((lines, line) => restoreLine(lines, line, 0), now));
         setCustomer((now) => now || was.customer);
+        setStatus(was.status);
+        setDate(was.date);
         setComments((now) => now || was.comments);
       },
     });
@@ -148,6 +163,7 @@ export function Pos() {
       setComments('');
       setSaved(invoiceNo);
       await reload();
+      void recount();
       // Only needed for the download buttons, so a failure here is not a failed sale.
       if (flags.invoicefiles) listSales().then((rows) => setLast(groupInvoices(rows).find((i) => i.invoiceNo === invoiceNo) ?? null), () => {});
     } catch (e) {
@@ -179,10 +195,10 @@ export function Pos() {
           <div className="cart-head">
             <h2>Cart</h2>
             {cart.length > 0 && <span className="count">{units} {units === 1 ? 'item' : 'items'}</span>}
-            {cart.length > 0 && <button type="button" onClick={clearCart}>Clear cart</button>}
+            {filled && <button type="button" onClick={clearAll}>Clear all</button>}
           </div>
           <div className="cart-top">
-            <NamePicker label="Customer name" hideLabel required options={data?.customers ?? []} value={customer} onChange={setCustomer} />
+            <NamePicker label="Customer name" hideLabel required options={data?.customers ?? []} note={counts?.count} value={customer} onChange={setCustomer} />
             <div className="cart-pay">
               <div className="segmented" role="group" aria-label="Payment">
                 {(['Reserved', 'Paid'] as const).map((s) => <button key={s} type="button" aria-pressed={status === s} title={s === 'Reserved' ? 'Not paid yet' : 'Paid in full'} onClick={() => setStatus(s)}>{s}</button>)}
@@ -280,7 +296,7 @@ export function Pos() {
         </section>
       </div>
       {removed && (
-        <div className="toast undo" role="status">
+        <div key={removed.id} className="toast undo" role="status" style={{ animationDuration: `${UNDO_MS}ms` }}>
           <span>{removed.text}</span>
           <button type="button" className="primary" onClick={() => { removed.undo(); setRemoved(null); }}>Undo</button>
         </div>

@@ -165,6 +165,15 @@ export function customerStats(invoices: Invoice[]): Map<string, CustomerStats> {
   return map;
 }
 
+/** The small text beside a name in the customer drop-down. */
+export function orderCounts(invoices: Invoice[]): (name: string) => string {
+  const stats = customerStats(invoices);
+  return (name) => {
+    const orders = stats.get(customerKey(name))?.orders ?? 0;
+    return orders === 0 ? 'No orders yet' : `${orders} ${orders === 1 ? 'order' : 'orders'}`;
+  };
+}
+
 // ───────────── Money tracker ─────────────
 export const MONEY_IN = ['Product Sales', 'Opening Balance', 'Personal Money Added', 'Other Income', 'Other'];
 export const MONEY_OUT = ['Inventory Purchase', 'Business Expense', 'Personal Withdrawal', 'Other'];

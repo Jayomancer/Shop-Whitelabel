@@ -10,6 +10,7 @@ import { ArrangeMenu } from './ui/ArrangeMenu';
 import { Dialog } from './ui/Dialog';
 import { useDarkMode } from './ui/dark-mode';
 import { Offline } from './ui/Offline';
+import { MenuIcon } from './ui/MenuIcon';
 import { useNewTrades } from './ui/use-new-trades';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
@@ -95,6 +96,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
         void supabase.auth.signOut();
       }}
     >
+      {typeof state === 'object' && state?.flags.menuicons && <MenuIcon name="signout" />}
       Sign out
     </button>
   );
@@ -146,11 +148,13 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   const paths = pages.map((p) => p.path);
   const entries = shownMenu(paths, state.flags.menuorder ? menu : EMPTY_MENU);
+  const icon = (name: string) => state.flags.menuicons && <MenuIcon name={name} />;
   const links = entries.map((entry) =>
     isHeading(entry) ? (
       <span className="nav-heading" key={entry}>{entry.slice(1)}</span>
     ) : (
       <NavLink key={entry} to={entry}>
+        {icon(entry)}
         {pages.find((p) => p.path === entry)!.label}
         {entry === '/trade-offers' && newTrades > 0 && <span className="count" aria-label={`${newTrades} new`}>{newTrades}</span>}
       </NavLink>
@@ -159,8 +163,8 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   const canArrange = state.flags.menuorder && state.role !== 'cashier';
   const tools = (
     <>
-      {canDarken && <button aria-pressed={dark} onClick={toggleDark}>{dark ? 'Light mode' : 'Dark mode'}</button>}
-      {canArrange && <button onClick={() => setPanel('arrange')}>Arrange menu</button>}
+      {canDarken && <button aria-pressed={dark} onClick={toggleDark}>{icon(dark ? 'light' : 'dark')}{dark ? 'Light mode' : 'Dark mode'}</button>}
+      {canArrange && <button onClick={() => setPanel('arrange')}>{icon('arrange')}Arrange menu</button>}
       {signOut}
     </>
   );
@@ -178,7 +182,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
           </div>
           <nav>
             {links}
-            {state.flags.storefront && <Link to="/store">View store</Link>}
+            {state.flags.storefront && <Link to="/store">{icon('store')}View store</Link>}
           </nav>
           <div className="tools">{tools}</div>
         </aside>
@@ -195,8 +199,8 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
       </div>
       {bottomBar && (
         <div className="bottom-bar">
-          {bar.map((p) => <NavLink key={p.path} to={p.path}>{p.label}</NavLink>)}
-          <button aria-expanded={panel === 'more'} onClick={() => setPanel('more')}>More</button>
+          {bar.map((p) => <NavLink key={p.path} to={p.path}>{icon(p.path)}{p.label}</NavLink>)}
+          <button aria-expanded={panel === 'more'} onClick={() => setPanel('more')}>{icon('more')}More</button>
         </div>
       )}
       {panel === 'more' && (
@@ -204,7 +208,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
           <div className="stack">
             <nav className="sheet" onClick={(e) => (e.target as HTMLElement).closest('a') && setPanel(null)}>
               {links}
-              {state.flags.storefront && <Link to="/store">View store</Link>}
+              {state.flags.storefront && <Link to="/store">{icon('store')}View store</Link>}
             </nav>
             <div className="actions">{tools}</div>
           </div>

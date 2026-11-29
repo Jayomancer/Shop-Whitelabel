@@ -10,6 +10,7 @@ interface Props {
   /** In stock and not yet in the batch. */
   items: Item[];
   customers: string[];
+  count: (name: string) => string;
   liveCode: string;
   onClose: () => void;
   onAdd: (rows: LiveRow[]) => void;
@@ -17,7 +18,7 @@ interface Props {
 
 const label = (i: Item) => `${i.name} (${i.sku})`;
 
-export function BundleDialog({ items, customers, liveCode, onClose, onAdd }: Props) {
+export function BundleDialog({ items, customers, count, liveCode, onClose, onAdd }: Props) {
   const [who, setWho] = useState({ customer: '', liveCode, secondMiner: '' });
   const [picked, setPicked] = useState<Item[]>([]);
   const [typed, setTyped] = useState('');
@@ -50,7 +51,7 @@ export function BundleDialog({ items, customers, liveCode, onClose, onAdd }: Pro
     <Dialog title="Add a bundle" onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <datalist id="bundle-items">{free.map((i) => <option key={i.sku} value={label(i)} />)}</datalist>
-        <NamePicker label="Customer" options={customers} value={who.customer} onChange={(customer) => set({ customer })} />
+        <NamePicker label="Customer" options={customers} note={count} value={who.customer} onChange={(customer) => set({ customer })} />
         <div className="fields">
           <label>Live code<input maxLength={40} value={who.liveCode} onChange={(e) => set({ liveCode: e.target.value })} /></label>
           <label>2nd miner<input maxLength={120} value={who.secondMiner} onChange={(e) => set({ secondMiner: e.target.value })} /></label>

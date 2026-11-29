@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { dayKey } from '../core/finance';
+import { dayKey, orderCounts } from '../core/finance';
 import type { Item } from '../core/items';
 import { batchPayload, batchProblem, FACEBOOK_URL, isBlankRow, liveRow, liveSettings, type LiveRow, type LiveSettings } from '../core/live';
 import { groupInvoices, priceLine, today, toStoredDate, type DiscountType } from '../core/sales';
@@ -51,14 +51,14 @@ export function Live() {
           ))}
       </div>
       <Status error={error} loading={!data} onRetry={reload} />
-      {data && tab === 'entry' && <Entry items={data.items} customers={data.customers} reload={reload} />}
+      {data && tab === 'entry' && <Entry items={data.items} customers={data.customers} count={orderCounts(groupInvoices(data.sales))} reload={reload} />}
       {data && tab === 'sales' && <LiveSales sales={data.sales} />}
       {data && tab === 'video' && <Video initial={liveSettings(data.config)} reload={reload} />}
     </>
   );
 }
 
-function Entry({ items, customers, reload }: { items: Item[]; customers: string[]; reload: () => Promise<void> }) {
+function Entry({ items, customers, count, reload }: { items: Item[]; customers: string[]; count: (name: string) => string; reload: () => Promise<void> }) {
   const [rows, setRows] = useState(savedRows);
   const [date, setDate] = useState(today);
   const { busy, message, run } = useAction();
@@ -111,7 +111,7 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
               {rows.length > 1 && <button type="button" onClick={() => setRows(rows.filter((_, x) => x !== i))}>Remove</button>}
             </div>
             <div className="fields">
-              <NamePicker label="Customer" options={customers} value={r.customer} onChange={(customer) => set(i, { customer })} />
+              <NamePicker label="Customer" options={customers} note={count} value={r.customer} onChange={(customer) => set(i, { customer })} />
               <label>Item<input list="live-items" maxLength={200} value={r.itemName} onChange={(e) => pick(i, e.target.value)} /></label>
               <label>Price<input type="number" min="0" step="0.01" value={num(r.price)} onChange={(e) => set(i, { price: e.target.valueAsNumber })} /></label>
               <label>Live code<input maxLength={40} value={r.liveCode} onChange={(e) => set(i, { liveCode: e.target.value })} /></label>
@@ -139,7 +139,7 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
       <button className="accent" disabled={busy}>{busy ? 'Saving…' : 'Save batch'}</button>
     </form>
     {bundling && (
-      <BundleDialog
+      <BundleDialog count={count}
         items={inStock.filter((i) => !rows.some((r) => r.sku === i.sku))}
         customers={customers}
         liveCode={rows.at(-1)?.liveCode ?? ''}

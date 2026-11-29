@@ -4,10 +4,12 @@ import { matches } from '../core/format';
 const MOST = 50;
 
 /** A name box with a drop-down of saved names. A new name can simply be typed. */
-export function NamePicker({ label, hideLabel, value, onChange, options, required, maxLength = 120 }: {
+export function NamePicker({ label, hideLabel, note, value, onChange, options, required, maxLength = 120 }: {
   label: string;
   /** The label then shows inside the empty box instead of above it. */
   hideLabel?: boolean;
+  /** Extra text shown beside each name in the list. */
+  note?: (name: string) => string;
   value: string;
   onChange: (name: string) => void;
   options: string[];
@@ -104,7 +106,10 @@ export function NamePicker({ label, hideLabel, value, onChange, options, require
           <div className="combo-panel" onMouseDown={(e) => e.preventDefault()}>
             <ul id={`${id}-list`} role="listbox" aria-label={`Saved names for ${label}`}>
               {shown.map((name, i) => (
-                <li key={name} id={`${id}-${i}`} role="option" aria-selected={i === active} onClick={() => choose(name)}>{name}</li>
+                <li key={name} id={`${id}-${i}`} role="option" aria-selected={i === active} onClick={() => choose(name)}>
+                  <span>{name}</span>
+                  {note && <small className="muted">{note(name)}</small>}
+                </li>
               ))}
             </ul>
             {isNew && <small className="muted">New name: "{search}"</small>}
