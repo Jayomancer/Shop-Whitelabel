@@ -9,6 +9,6 @@ One numbered file per change. Every shop runs the same files, in order.
 
 | Shop | Last file run |
 | --- | --- |
-| maxcyn (Supabase project `white`) | 0003 |
+| maxcyn (Supabase project `white`) | 0004 |
 
 While the old HTML app is still live on the same database, changes must keep it working.

@@ -11,6 +11,7 @@ twice ../migrations/0001_*.sql ../migrations/0002_*.sql
 run rules.sql
 twice ../migrations/0003_*.sql
 run rules2.sql
-# Migrations added later run here, in order.
-for f in ../migrations/*.sql; do case "$(basename "$f")" in 000[1-3]_*) ;; *) twice "$f" ;; esac; done
+twice ../migrations/0004_*.sql
+run rules3.sql
+# Add each new migration (and its checks) above this line.
 echo "All database checks passed."

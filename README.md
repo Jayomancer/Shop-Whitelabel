@@ -25,9 +25,9 @@ Never copy the code for a new shop.
 | Step | Content | State |
 | --- | --- | --- |
 | 1 | Shop settings, branding, feature switches, numbered database updates, sign-in, inventory list (view only) | Done |
-| 2 | Inventory editing, POS, sales, barcodes | Next |
-| 3 | Online store, landing page, orders (including the server functions) | |
-| 4 | Customers, expenses, reports, consignment, money, referrals, trade offers, live selling, admin | |
+| 2 | Inventory editing and photos, POS, sales, receipts, barcode labels. Not yet: bulk actions, CSV import and export, bundles | Done, being tested |
+| 3 | Online store, landing page, orders (including the server functions) | Next |
+| 4 | Customers, expenses, reports, consignment, money, referrals, trade offers, live selling, admin, smart hints | |
 
 The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same `maxcyn` database.
 

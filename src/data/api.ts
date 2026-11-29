@@ -1,6 +1,8 @@
 import shop from '@shop';
 import { resolveFlags, type FeatureKey, type Flags } from '../core/features';
 import { parseList } from '../core/format';
+import { photoList, type Item } from '../core/items';
+import type { SaleRow, SaleStatus, toPayload } from '../core/sales';
 import { supabase } from './supabase';
 
 export type Role = 'superadmin' | 'admin' | 'cashier';
@@ -12,16 +14,6 @@ export interface Workspace {
   email: string;
   flags: Flags;
   categories: string[];
-}
-
-export interface Item {
-  sku: string;
-  name: string;
-  category: string;
-  price: number;
-  stock: number;
-  condition: string | null;
-  imageUrl: string | null;
 }
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
@@ -58,17 +50,133 @@ export async function saveFlag(key: FeatureKey, enabled: boolean, email: string)
 }
 
 /** Supabase returns at most 1000 rows per request, so read in pages. */
-export async function listItems(): Promise<Item[]> {
-  const items: Item[] = [];
+async function readAll<T>(table: string, columns: string, orderBy: string): Promise<T[]> {
+  const rows: T[] = [];
   for (let from = 0; ; from += 1000) {
-    const page = check(
-      await supabase
-        .from('inventory')
-        .select('sku,name,category,price,stock,condition:item_condition,imageUrl:image_url')
-        .order('sku')
-        .range(from, from + 999),
-    ) as unknown as Item[];
-    items.push(...page);
-    if (page.length < 1000) return items;
+    const page = check(await supabase.from(table).select(columns).order(orderBy).range(from, from + 999)) as unknown as T[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
   }
+}
+
+// ───────────── Items ─────────────
+type ItemRow = Omit<Item, 'photos'> & { imageUrl: string | null; imageUrls: unknown };
+
+export async function listItems(): Promise<Item[]> {
+  const rows = await readAll<ItemRow>(
+    'inventory',
+    'sku,name,category,costPrice:cost_price,price,stock,isConsigned:is_consigned,supplierName:supplier_name,consignPercent:consign_percent,description,condition:item_condition,imageUrl:image_url,imageUrls:image_urls',
+    'sku',
+  );
+  return rows.map(({ imageUrl, imageUrls, ...item }) => ({
+    ...item,
+    description: item.description ?? '',
+    condition: item.condition ?? '',
+    photos: photoList(imageUrl, imageUrls),
+  }));
+}
+
+function toRow(item: Item) {
+  return {
+    sku: item.sku.trim(),
+    name: item.name.trim(),
+    category: item.category,
+    cost_price: item.costPrice,
+    price: item.price,
+    stock: item.stock,
+    is_consigned: item.isConsigned,
+    supplier_name: item.supplierName.trim(),
+    consign_percent: item.isConsigned ? item.consignPercent : null,
+    description: item.description,
+    item_condition: item.condition.trim() || null,
+    image_url: item.photos[0] ?? null,
+    image_urls: item.photos,
+  };
+}
+
+export async function createItem(item: Item): Promise<void> {
+  const { error } = await supabase.from('inventory').insert(toRow(item));
+  if (error?.code === '23505') throw new Error(`Item code ${item.sku} already exists.`);
+  if (error) throw new Error(error.message);
+}
+
+/** Stock is written only when the user changed it, and only if no sale changed it in the meantime. */
+export async function updateItem(item: Item, previousStock: number): Promise<void> {
+  const { sku: _sku, stock, ...row } = toRow(item);
+  const stockChanged = stock !== previousStock;
+  // item.sku is the saved code, used exactly as stored.
+  let query = supabase.from('inventory').update(stockChanged ? { ...row, stock } : row).eq('sku', item.sku);
+  if (stockChanged) query = query.eq('stock', previousStock);
+  const rows = check(await query.select('sku'));
+  if (!rows?.length) {
+    throw new Error(stockChanged ? 'Stock changed while you were editing. Close this form and open the item again.' : 'The item was not saved.');
+  }
+}
+
+export async function deleteItem(sku: string): Promise<void> {
+  const rows = check(await supabase.from('inventory').delete().eq('sku', sku).select('sku'));
+  if (!rows?.length) throw new Error('The item was not deleted.');
+}
+
+const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+
+export async function uploadPhoto(file: File, sku: string): Promise<string> {
+  const extension = PHOTO_TYPES[file.type];
+  if (!extension) throw new Error('Use a JPG, PNG, WebP or GIF picture.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Each picture must be 5 MB or smaller.');
+  const safe = sku.replace(/[^A-Za-z0-9_-]/g, '_');
+  const path = `${safe}-${crypto.randomUUID()}.${extension}`;
+  const bucket = supabase.storage.from('inventory-images');
+  check(await bucket.upload(path, file, { cacheControl: '31536000', contentType: file.type }));
+  return bucket.getPublicUrl(path).data.publicUrl;
+}
+
+// ───────────── Sales ─────────────
+export const listSales = () =>
+  readAll<SaleRow>(
+    'sales',
+    'id,invoiceNo:invoice_no,date,customerName:customer_name,sku,itemName:item_name,quantity,totalCost:total_cost,totalPrice:total_price,status,discountType:discount_type,discountVal:discount_val,comments,isConsigned:is_consigned,consignorPercent:consignor_percent',
+    'id',
+  );
+
+export async function listCustomerNames(): Promise<string[]> {
+  return (await readAll<{ name: string }>('customers', 'name', 'name')).map((c) => c.name);
+}
+
+type Payload = ReturnType<typeof toPayload>[];
+
+/** Returns the new invoice number. The database saves every line or none. */
+export async function recordSale(sale: { customer: string; status: SaleStatus; comments: string; date: string; lines: Payload }): Promise<string> {
+  const result = check(
+    await supabase.rpc('record_sale', {
+      p_customer_name: sale.customer.trim(),
+      p_items: sale.lines,
+      p_status: sale.status,
+      p_comments: sale.comments.trim(),
+      p_date: sale.date,
+    }),
+  ) as { invoiceNo: string };
+  // The sale is already saved; a problem adding the customer must not report it as failed.
+  await supabase.from('customers').upsert({ name: sale.customer.trim() }, { onConflict: 'name', ignoreDuplicates: true });
+  return result.invoiceNo;
+}
+
+export async function editSale(invoiceNo: string, sale: { customer: string; comments: string; date: string; lines: Payload }): Promise<void> {
+  check(
+    await supabase.rpc('edit_sale', {
+      p_invoice_no: invoiceNo,
+      p_customer_name: sale.customer.trim(),
+      p_comments: sale.comments.trim(),
+      p_date: sale.date,
+      p_items: sale.lines,
+    }),
+  );
+}
+
+export async function setSaleStatus(invoiceNo: string, status: SaleStatus): Promise<void> {
+  check(await supabase.rpc('set_sale_status', { p_invoice_no: invoiceNo, p_status: status }));
+}
+
+export async function deleteSale(invoiceNo: string): Promise<void> {
+  check(await supabase.rpc('delete_sale', { p_invoice_no: invoiceNo }));
 }

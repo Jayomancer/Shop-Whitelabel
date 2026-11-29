@@ -3,11 +3,11 @@
  * `ready` is true once the screen exists in this TypeScript version.
  */
 export const FEATURES = {
-  inventory: { label: 'Inventory', step: 2, ready: false },
-  pos: { label: 'Point of sale', step: 2, ready: false },
-  sales: { label: 'Sales', step: 2, ready: false },
-  barcodes: { label: 'Barcodes', step: 2, ready: false },
-  smarthints: { label: 'Smart hints', step: 2, ready: false },
+  inventory: { label: 'Inventory', step: 2, ready: true },
+  pos: { label: 'Point of sale', step: 2, ready: true },
+  sales: { label: 'Sales', step: 2, ready: true },
+  barcodes: { label: 'Barcodes', step: 2, ready: true },
+  smarthints: { label: 'Smart hints', step: 4, ready: false },
   storefront: { label: 'Online store', step: 3, ready: false },
   closedlogin: { label: 'Closed-store sign-in page', step: 3, ready: false },
   landing: { label: 'Landing page', step: 3, ready: false },

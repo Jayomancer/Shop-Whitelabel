@@ -10,7 +10,7 @@ const STEPS = [
 export function Home() {
   return (
     <>
-      <Banner title="Home">The new TypeScript version is being built. Use the current app for daily work.</Banner>
+      <Banner title="Home">The new TypeScript version is being built. Daily work screens are ready to test.</Banner>
       <div className="grid">
         {STEPS.map(({ step, title }) => (
           <section className="card" key={step}>

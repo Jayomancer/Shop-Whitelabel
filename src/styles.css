@@ -23,10 +23,15 @@ small { font-size: var(--fs-small); }
 button, input, select { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 10px 12px; }
 button { cursor: pointer; font-weight: 600; }
 button:disabled { opacity: 0.55; cursor: default; }
+button.primary { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+button.danger { color: #b42318; border-color: #f3b4ae; }
 button.accent { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--brand-dark); }
 :focus-visible { outline: 3px solid var(--brand-secondary); outline-offset: 2px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); color: var(--muted); text-align: left; }
-label input { font-size: var(--fs-body); color: var(--ink); width: 100%; }
+label input, label select, label textarea { font-size: var(--fs-body); color: var(--ink); width: 100%; min-width: 0; }
+textarea { font: inherit; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; resize: vertical; }
+label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); font-size: var(--fs-body); }
+label.check input { width: auto; }
 label.switch { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); font-size: var(--fs-body); }
 label.switch input { width: auto; }
 ul { list-style: none; margin: 0; padding: 0; }
@@ -73,4 +78,49 @@ nav a.active { background: var(--brand-primary); color: #fff; box-shadow: inset 
 .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
 .swatches span { display: block; width: 72px; height: 40px; border-radius: 8px; border: 1px solid var(--line); }
 .swatches figcaption { font-size: var(--fs-caption); }
+/* Forms, dialogs, point of sale and invoices */
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: end; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.actions { display: flex; gap: 8px; margin-top: auto; }
+.actions button { flex: 1; }
+dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 0; border-top: 6px solid var(--brand-accent); border-radius: var(--radius); padding: 16px; color: var(--ink); }
+dialog::backdrop { background: rgba(31, 47, 82, 0.6); }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.photos { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.photos li { display: flex; flex-direction: column; gap: 4px; width: 110px; }
+.photos img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; }
+.photos button { font-size: var(--fs-caption); padding: 4px; }
+.pos { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.cart-jump { display: none; position: sticky; bottom: 12px; }
+@media (max-width: 1000px) {
+  .pos { grid-template-columns: minmax(0, 1fr); }
+  .cart-jump { display: block; }
+}
+button.card.product { width: 100%; height: 100%; text-align: left; font-weight: 400; }
+button.card.product:hover { border-color: var(--brand-primary); }
+.card li.line, li.line { display: flex; flex-direction: column; align-items: stretch; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.line .price { align-self: flex-end; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; }
+dd { margin: 0; text-align: right; }
+.total { font-size: var(--fs-head); font-weight: 700; }
+.card.invoice { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+.invoice > div { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+
+/* Printing: only the receipt or the labels */
+.print-area { display: none; }
+@media print {
+  body { background: #fff; color: #000; }
+  #root, dialog { display: none !important; }
+  .print-area { display: block; }
+}
+.receipt { max-width: 320px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.receipt img { width: 64px; height: 64px; align-self: center; }
+.receipt table { width: 100%; border-collapse: collapse; text-align: left; }
+.receipt th, .receipt td { padding: 4px 0; border-bottom: 1px solid #ccc; }
+.receipt .num { text-align: right; }
+.labels { display: flex; flex-wrap: wrap; gap: 8px; }
+.label { width: 220px; border: 1px dashed #999; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: var(--fs-caption); break-inside: avoid; }
+.label svg { max-width: 100%; }
+
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }

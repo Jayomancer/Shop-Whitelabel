@@ -8,6 +8,8 @@ import { supabase } from './data/supabase';
 import { Home } from './pages/Home';
 import { Inventory } from './pages/Inventory';
 import { Login } from './pages/Login';
+import { CART_KEY, Pos } from './pages/Pos';
+import { Sales } from './pages/Sales';
 import { Settings } from './pages/Settings';
 import { AppContext } from './ui/app-context';
 
@@ -49,7 +51,20 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   }, [userId, email]);
   useEffect(() => void reload(), [reload]);
 
-  const signOut = <button onClick={() => void supabase.auth.signOut()}>Sign out</button>;
+  const signOut = (
+    <button
+      onClick={() => {
+        try {
+          sessionStorage.removeItem(CART_KEY);
+        } catch {
+          /* nothing saved */
+        }
+        void supabase.auth.signOut();
+      }}
+    >
+      Sign out
+    </button>
+  );
 
   if (state === 'denied') {
     return (
@@ -74,7 +89,9 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   // A screen shows when its feature is switched on. Settings is for admins.
   const pages = [
     { path: '/dashboard', label: 'Home', show: true, element: <Home /> },
+    { path: '/pos', label: 'POS', show: state.flags.pos, element: <Pos /> },
     { path: '/inventory', label: 'Inventory', show: state.flags.inventory, element: <Inventory /> },
+    { path: '/sales', label: 'Sales', show: state.flags.sales, element: <Sales /> },
     { path: '/settings', label: 'Settings', show: state.role !== 'cashier', element: <Settings /> },
   ].filter((p) => p.show);
 
