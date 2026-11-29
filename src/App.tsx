@@ -5,6 +5,7 @@ import shop from '@shop';
 import { errorText } from './core/format';
 import { EMPTY_MENU, isHeading, shownMenu, type MenuLayout } from './core/menu';
 import { loadMenu } from './data/menu';
+import { Books } from './pages/Books';
 import { ArrangeMenu } from './ui/ArrangeMenu';
 import { Dialog } from './ui/Dialog';
 import { useDarkMode } from './ui/dark-mode';
@@ -126,6 +127,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/pos', label: 'POS', show: state.flags.pos, element: <Pos /> },
     { path: '/inventory', label: 'Inventory', show: state.flags.inventory, element: <Inventory /> },
     { path: '/sales', label: 'Sales', show: state.flags.sales, element: <Sales /> },
+    { path: '/books', label: 'Books & Sales', show: state.flags.books && state.role !== 'cashier', element: <Books /> },
     { path: '/orders', label: 'Orders', show: state.flags.sales, element: <Orders /> },
     { path: '/live', label: 'Live selling', show: state.flags.live, element: <Live /> },
     { path: '/trade-offers', label: 'Trade offers', show: state.flags.trade, element: <Trades /> },

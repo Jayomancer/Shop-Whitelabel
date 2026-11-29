@@ -34,6 +34,8 @@ export const FEATURES = {
   exports: { label: 'Download sales and customers', step: 4, ready: true },
   consignors: { label: 'Consignor list', step: 4, ready: true },
   usagemeter: { label: 'Space used', step: 4, ready: true },
+  books: { label: 'Books & Sales (beta, Philippines)', step: 4, ready: true, off: true },
+  tax: { label: 'Tax setup, BIR (beta, Philippines)', step: 4, ready: true, off: true },
   storeextras: { label: 'Store price filter, photo zoom, suggestions and saved details', step: 4, ready: true },
   invoicefiles: { label: 'Invoice image and PDF download', step: 4, ready: true },
 } satisfies Record<string, { label: string; step: 2 | 3 | 4; ready: boolean; off?: boolean }>;

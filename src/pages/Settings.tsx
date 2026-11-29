@@ -6,6 +6,7 @@ import { Categories } from './settings/Categories';
 import { Consignors } from './settings/Consignors';
 import { Payments } from './settings/Payments';
 import { ShopTab } from './settings/ShopTab';
+import { Tax } from './settings/Tax';
 import { UsageCard } from './settings/Usage';
 import { Wording } from './settings/Wording';
 
@@ -18,6 +19,7 @@ export function Settings() {
         ['shop', 'Shop'], ['payments', 'Receipts and payment'], ['categories', 'Categories'], ['wording', 'Wording'],
         ...(flags.consignment && flags.consignors ? [['consignors', 'Consignors'] as const] : []),
         ...(flags.usagemeter ? [['usage', 'Space used'] as const] : []),
+        ...(flags.tax ? [['tax', 'Tax (BIR)'] as const] : []),
         ['account', 'My account'],
       ] as const);
   const [tab, setTab] = useState<string>(tabs[0][0]);
@@ -35,6 +37,7 @@ export function Settings() {
       {tab === 'wording' && <Wording />}
       {tab === 'consignors' && <Consignors />}
       {tab === 'usage' && <UsageCard />}
+      {tab === 'tax' && <Tax />}
       {tab === 'account' && <Account />}
     </>
   );

@@ -19,7 +19,7 @@ export function readMenu(raw: unknown): MenuLayout {
 
 /** The previous app saved button names under `nav_order`; this turns them into screens. */
 const OLD: Record<string, string> = {
-  Dashboard: '/dashboard', Pos: '/pos', Inventory: '/inventory', Sales: '/sales', Referrals: '/referrals', Trade: '/trade-offers',
+  Dashboard: '/dashboard', Pos: '/pos', Inventory: '/inventory', Sales: '/sales', Books: '/books', Referrals: '/referrals', Trade: '/trade-offers',
   Expenses: '/expenses', Customers: '/customers', Reports: '/reports', Consign: '/consignment', Money: '/money', Admin: '/settings',
 };
 export function fromOldMenu(raw: unknown): MenuLayout {
