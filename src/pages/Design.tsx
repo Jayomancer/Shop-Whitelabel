@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import shop from '@shop';
 import { errorText } from '../core/format';
-import type { Json } from '../core/page';
-import { discardDraft, listVersions, loadPageConfig, publishPage, saveDraft, visitCounts, type Version } from '../data/pages';
+import { LANDING_TYPES, type Json } from '../core/page';
+import { discardDraft, listVersions, loadPageConfig, publishPage, saveDraft, visitCounts, visitReach, type Version } from '../data/pages';
 import { listProducts } from '../data/store';
 import { LandingPanel, StorePanel } from '../design/Panels';
 import { Landing } from '../store/Landing';
@@ -25,6 +25,7 @@ export function Design() {
   }, [history]);
   const { data, error, reload } = useLoad(load);
   const visits = useLoad(useCallback(() => visitCounts(30), []));
+  const reach = useLoad(useCallback(() => visitReach(30), []));
   const tabs = [flags.landing && 'landing', flags.storefront && 'store'].filter((t): t is 'landing' | 'store' => !!t);
   const [tab, setTab] = useState(tabs[0] ?? 'store');
   // `base` is the live version the editor started from; `config` is what is being edited.
@@ -113,7 +114,7 @@ export function Design() {
           )}
           <div className="designer">
             <div className="stack">
-              {tab === 'landing' ? <LandingPanel config={config} categories={categories} onChange={setConfig} /> : <StorePanel config={config} categories={categories} onChange={setConfig} />}
+              {tab === 'landing' ? <LandingPanel config={config} categories={categories} products={data?.products ?? []} onChange={setConfig} /> : <StorePanel config={config} categories={categories} products={data?.products ?? []} onChange={setConfig} />}
               {tab === 'landing' && visits.data && (
                 <details className="card">
                   <summary>Visitors, last 30 days</summary>
@@ -122,6 +123,18 @@ export function Design() {
                       <Fragment key={key}><dt>{label}</dt><dd>{visits.data![key]}</dd></Fragment>
                     ))}
                   </dl>
+                  {reach.data && (
+                    <div className="stack">
+                      <strong>How far people scroll</strong>
+                      {!reach.data.length && <p className="muted">No visits recorded yet. Counting starts once the landing page is live.</p>}
+                      {reach.data.map((r) => (
+                        <div key={r.type}>
+                          <div className="row"><span>{LANDING_TYPES[r.type]?.label ?? r.type}</span><span>{r.count} ({r.percent}%)</span></div>
+                          <meter min={0} max={100} value={r.percent} aria-label={`${r.percent}% of visitors`} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </details>
               )}
               {history && (

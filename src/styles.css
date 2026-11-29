@@ -319,3 +319,7 @@ nav.sheet .nav-heading { grid-column: 1 / -1; }
   :root[data-theme='dark'] button.accent, :root[data-theme='dark'] .button.accent, :root[data-theme='dark'] .tag.ready { color: #1a1a1a; }
 }
 @media print { .bottom-bar { display: none; } }
+.drag { cursor: grab; }
+.dragged { opacity: .5; }
+.picker { max-height: 280px; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
+meter { width: 100%; }

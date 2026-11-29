@@ -74,7 +74,7 @@ export const STORE_TYPES: Record<string, SectionType> = {
   all: { label: 'All products', start: { title: 'All products', limit: 24 }, fields: [STORE_TITLE] },
   recent: { label: 'Recently added', start: { title: 'Recently added', limit: 6 }, fields: [STORE_TITLE, LIMIT] },
   category: { label: 'One category', start: { title: 'Category picks', limit: 8 }, fields: [STORE_TITLE, f('category', 'Category', 'category'), LIMIT] },
-  featured: { label: 'Chosen products', start: { title: 'Featured', limit: 8, category: '' }, fields: [STORE_TITLE, f('category', 'Item codes, separated by commas', 'skus'), LIMIT] },
+  featured: { label: 'Chosen products', start: { title: 'Featured', limit: 8, category: '' }, fields: [STORE_TITLE, f('category', 'Products', 'skus'), LIMIT] },
   hero: { label: 'Banner', start: { title: 'Banner', headline: 'New in store', buttonLabel: '' }, fields: [STORE_TITLE, f('headline', 'Headline', 'text', 100), f('subheadline', 'Description', 'long', 240), f('buttonLabel', 'Button text', 'text', 30), f('buttonUrl', 'Button link', 'link', 300), f('imageUrl', 'Picture', 'image')] },
   text: { label: 'Text', start: { title: 'About' }, fields: [STORE_TITLE, f('body', 'Text', 'long', 1200)] },
 };
@@ -94,6 +94,30 @@ export function move<T>(items: T[], index: number, by: number): T[] {
   const next = [...items];
   next.splice(to, 0, ...next.splice(index, 1));
   return next;
+}
+
+/** Moves one entry to another place, as when it is dragged there. */
+export function moveTo<T>(items: T[], from: number, to: number): T[] {
+  if (from === to || items[from] === undefined || items[to] === undefined) return items;
+  const next = [...items];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+/** Chosen products are saved as item codes separated by commas. */
+export const readCodes = (value: unknown): string[] => [...new Set(text(value).split(',').map((c) => c.trim()).filter(Boolean))];
+
+/** How many visitors saw each section, from the most seen. One visitor counts once per section. */
+export function sectionReach(rows: { sid: string; event: string; section: string | null }[]) {
+  const visitors = new Set<string>();
+  const seen = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (row.event === 'view') visitors.add(row.sid);
+    if (row.event === 'section' && row.section) seen.set(row.section, (seen.get(row.section) ?? new Set()).add(row.sid));
+  }
+  return [...seen]
+    .map(([type, who]) => ({ type, count: who.size, percent: visitors.size ? Math.min(100, Math.round((who.size * 100) / visitors.size)) : 0 }))
+    .sort((a, b) => b.count - a.count);
 }
 
 /** Dates are saved as "YYYY-MM-DD HH:MM" in the visitor's own clock. */

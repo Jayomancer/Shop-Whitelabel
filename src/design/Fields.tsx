@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { errorText } from '../core/format';
-import { list, move, newSection, text, type Field, type Json, type SectionType } from '../core/page';
+import { list, move, moveTo, newSection, text, type Field, type Json, type SectionType } from '../core/page';
+import type { Product } from '../core/store';
+import { SkuPicker } from './SkuPicker';
 import { uploadPhoto } from '../data/api';
 
 interface FieldProps {
   field: Field;
   value: unknown;
   categories: string[];
+  products?: Product[];
   onChange: (value: unknown) => void;
 }
 
@@ -31,10 +34,11 @@ function Upload({ label, onUrl }: { label: string; onUrl: (url: string) => void 
   );
 }
 
-export function FieldEditor({ field, value, categories, onChange }: FieldProps) {
+export function FieldEditor({ field, value, categories, products = [], onChange }: FieldProps) {
   const { label, kind, max, min } = field;
   const string = typeof value === 'string' ? value : '';
 
+  if (kind === 'skus') return <SkuPicker label={label} value={value} products={products} onChange={onChange} />;
   if (kind === 'image') {
     return (
       <div className="stack">
@@ -101,8 +105,9 @@ export function FieldEditor({ field, value, categories, onChange }: FieldProps) 
 }
 
 /** Add, edit, hide, reorder and remove page sections. */
-export function Sections({ types, sections, categories, onChange }: { types: Record<string, SectionType>; sections: Json[]; categories: string[]; onChange: (sections: Json[]) => void }) {
+export function Sections({ types, sections, categories, products, onChange }: { types: Record<string, SectionType>; sections: Json[]; categories: string[]; products: Product[]; onChange: (sections: Json[]) => void }) {
   const [open, setOpen] = useState('');
+  const [dragged, setDragged] = useState<number | null>(null);
   const set = (i: number, patch: Json) => onChange(sections.map((s, n) => (n === i ? { ...s, ...patch } : s)));
   return (
     <div className="stack">
@@ -111,8 +116,19 @@ export function Sections({ types, sections, categories, onChange }: { types: Rec
         const id = text(s.id, String(i));
         const name = text(s.title) || text(s.headline) || type?.label || String(s.type);
         return (
-          <div className="entry stack" key={id}>
-            <div className="row">
+          <div
+            className={dragged === i ? 'entry stack dragged' : 'entry stack'}
+            key={id}
+            onDragOver={(e) => dragged !== null && e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); if (dragged !== null) onChange(moveTo(sections, dragged, i)); setDragged(null); }}
+          >
+            {/* Only this top line can be dragged, so text in the fields below can still be selected. */}
+            <div
+              className="row drag"
+              draggable
+              onDragStart={(e) => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragged(i); }}
+              onDragEnd={() => setDragged(null)}
+            >
               <span>
                 <strong>{name}</strong> <small className="muted">{type?.label}{s.enabled === false ? ', hidden' : ''}</small>
               </span>
@@ -126,7 +142,7 @@ export function Sections({ types, sections, categories, onChange }: { types: Rec
             {open === id && type && (
               <>
                 {type.fields.map((field) => (
-                  <FieldEditor key={field.key} field={field} value={s[field.key]} categories={categories} onChange={(v) => set(i, { [field.key]: v })} />
+                  <FieldEditor key={field.key} field={field} value={s[field.key]} categories={categories} products={products} onChange={(v) => set(i, { [field.key]: v })} />
                 ))}
                 <button type="button" className="danger" onClick={() => window.confirm(`Remove the section "${name}"?`) && onChange(sections.filter((_, n) => n !== i))}>Remove section</button>
               </>

@@ -1,5 +1,5 @@
 import type { Json } from '../core/page';
-import { keepOwnScreens, obj } from '../core/page';
+import { keepOwnScreens, obj, sectionReach } from '../core/page';
 import { supabase } from './supabase';
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }): T {
@@ -51,6 +51,19 @@ export async function publishPage(design: Json, replaced: Json, email: string, k
 }
 
 /** Anonymous visit counts. Failures are ignored: they must never disturb a visitor. */
+/** Which sections visitors scrolled to. */
+export async function visitReach(days: number) {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const rows: { sid: string; event: string; section: string | null }[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data, error } = await supabase.from('landing_events').select('sid,event,section').in('event', ['view', 'section']).gte('created_at', since).order('id', { ascending: false }).range(from, from + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  return sectionReach(rows);
+}
+
 export function trackVisit(event: string, section: string | null = null): void {
   let sid = '';
   try {

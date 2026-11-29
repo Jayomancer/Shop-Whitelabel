@@ -1,10 +1,14 @@
+import shop from '@shop';
 import { presetOf, STORE_PRESETS } from '../core/presets';
 import { color, DEFAULT_STORE_SECTIONS, LANDING_TYPES, list, obj, POLICIES, setIn, STORE_TYPES, TEMPLATES, type Field, type Json } from '../core/page';
+import { fillLanding } from '../core/starter';
+import type { Product } from '../core/store';
 import { FieldEditor, Sections } from './Fields';
 
 interface Props {
   config: Json;
   categories: string[];
+  products: Product[];
   onChange: (config: Json) => void;
 }
 
@@ -12,7 +16,7 @@ const value = (config: Json, path: string[]): unknown => path.reduce<unknown>((a
 const field = (key: string, label: string, kind: Field['kind'] = 'text', max?: number, extra: Partial<Field> = {}): Field => ({ key, label, kind, max, ...extra });
 
 /** Editors for a group of values stored under one path. */
-function Group({ title, path, fields, config, categories, onChange, open = false }: Props & { title: string; path: string[]; fields: Field[]; open?: boolean }) {
+function Group({ title, path, fields, config, categories, onChange, open = false }: Omit<Props, 'products'> & { title: string; path: string[]; fields: Field[]; open?: boolean }) {
   return (
     <details className="card" open={open}>
       <summary>{title}</summary>
@@ -26,7 +30,7 @@ function Group({ title, path, fields, config, categories, onChange, open = false
 }
 
 export function LandingPanel(props: Props) {
-  const { config, categories, onChange } = props;
+  const { config, categories, products, onChange } = props;
   const landing = obj(config.landing);
   const theme = obj(landing.theme);
   return (
@@ -37,10 +41,20 @@ export function LandingPanel(props: Props) {
           Show the landing page to visitors
         </label>
         <p className="muted">When off, visitors go straight to the shop.</p>
+        <button
+          type="button"
+          onClick={() =>
+            (!list(landing.sections).length || window.confirm('Replace the sections below with a fresh page made from your shop details? Nothing is published until you press Publish.')) &&
+            onChange(fillLanding(config, shop, `l${Date.now().toString(36)}`))
+          }
+        >
+          Fill with my shop info
+        </button>
+        <p className="muted">Makes a starting page using your shop name and the business details from the Store page tab.</p>
       </div>
       <details className="card" open>
         <summary>Sections</summary>
-        <Sections types={LANDING_TYPES} sections={list(landing.sections)} categories={categories} onChange={(s) => onChange(setIn(config, ['landing', 'sections'], s))} />
+        <Sections types={LANDING_TYPES} sections={list(landing.sections)} categories={categories} products={products} onChange={(s) => onChange(setIn(config, ['landing', 'sections'], s))} />
       </details>
       <details className="card">
         <summary>Colors and style</summary>
@@ -81,7 +95,7 @@ export function LandingPanel(props: Props) {
 }
 
 export function StorePanel(props: Props) {
-  const { config, categories, onChange } = props;
+  const { config, categories, products, onChange } = props;
   const saved = list(config.sections);
   return (
     <div className="stack">
@@ -98,7 +112,7 @@ export function StorePanel(props: Props) {
       <Group {...props} open title="Top banner" path={['banner']} fields={[field('title', 'Heading', 'text', 80), field('subtitle', 'Line under it', 'text', 200)]} />
       <details className="card" open>
         <summary>Sections</summary>
-        <Sections types={STORE_TYPES} sections={saved.length ? saved : DEFAULT_STORE_SECTIONS} categories={categories} onChange={(s) => onChange({ ...config, sections: s })} />
+        <Sections types={STORE_TYPES} sections={saved.length ? saved : DEFAULT_STORE_SECTIONS} categories={categories} products={products} onChange={(s) => onChange({ ...config, sections: s })} />
       </details>
       <Group {...props} title="Announcement strip" path={['announce']} fields={[field('text', 'Message (empty for none)', 'text', 160), field('linkText', 'Link text', 'text', 30), field('link', 'Link', 'link', 300), field('start', 'Starts (optional)', 'datetime'), field('end', 'Ends (optional)', 'datetime')]} />
       <details className="card">
@@ -108,6 +122,12 @@ export function StorePanel(props: Props) {
             <input type="checkbox" checked={obj(config.catalog).hideSoldOut !== false} onChange={(e) => onChange(setIn(config, ['catalog', 'hideSoldOut'], e.target.checked))} />
             Hide sold-out items at first
           </label>
+          {([['showPriceFilter', 'Let shoppers filter by price'], ['showRecentlyViewed', 'Show recently viewed products']] as const).map(([key, label]) => (
+            <label className="check" key={key}>
+              <input type="checkbox" checked={obj(config.catalog)[key] !== false} onChange={(e) => onChange(setIn(config, ['catalog', key], e.target.checked))} />
+              {label}
+            </label>
+          ))}
           <FieldEditor field={field('pageSize', 'Products per page (8 to 96)', 'number', 96, { min: 8 })} value={obj(config.catalog).pageSize} categories={categories} onChange={(v) => onChange(setIn(config, ['catalog', 'pageSize'], v))} />
         </div>
       </details>
