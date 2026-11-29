@@ -84,3 +84,15 @@ export function cartProfit(cart: Line[]) {
   const lines = cart.map(lineProfit);
   return { cost: money(lines.reduce((sum, l) => sum + l.cost, 0)), profit: money(lines.reduce((sum, l) => sum + l.profit, 0)) };
 }
+
+/** Adds one of each item. Any that cannot be added are reported; the rest still go in. */
+export function addMany(cart: Line[], items: Item[]): { cart: Line[]; problem: string } {
+  const problems: string[] = [];
+  let next = cart;
+  for (const item of items) {
+    const added = addToCart(next, item);
+    next = added.cart;
+    if (added.problem) problems.push(added.problem);
+  }
+  return { cart: next, problem: problems.join(' ') };
+}

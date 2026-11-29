@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
+import { addMany, addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
 import { errorText, matches } from '../core/format';
 import type { Item } from '../core/items';
 import { cartTotals, groupInvoices, today, toPayload, toStoredDate, type Invoice, type Line, type SaleStatus } from '../core/sales';
@@ -87,6 +87,13 @@ export function Pos() {
     setSaved('');
   }
 
+  function addSeveral(picked: Item[]) {
+    const next = addMany(cart, picked);
+    setCart(next.cart);
+    setError(next.problem);
+    setSaved('');
+  }
+
   /** Barcode scanners type the code and press Enter. */
   function search(e: FormEvent) {
     e.preventDefault();
@@ -140,6 +147,8 @@ export function Pos() {
 
   return (
     <>
+      <Banner title="Point of sale">Search or scan an item, then save the sale.</Banner>
+      {loadError && <p className="error" role="alert">{loadError} <button onClick={() => void reload()}>Try again</button></p>}
       <div className="pos">
         <form id="cart" className="card" onSubmit={submit}>
           <div className="cart-top">
@@ -203,8 +212,6 @@ export function Pos() {
           </div>
         </form>
         <section className="stack">
-          <Banner title="Point of sale">Search or scan an item, then save the sale.</Banner>
-          {loadError && <p className="error" role="alert">{loadError} <button onClick={() => void reload()}>Try again</button></p>}
           <form className="filters" onSubmit={search}>
             <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
             <button>Add</button>
@@ -248,7 +255,7 @@ export function Pos() {
           <button type="button" className="primary" onClick={() => { setCart(restoreLine(cart, removed.line, removed.index)); setRemoved(null); }}>Undo</button>
         </div>
       )}
-      {picking && <ItemPicker items={items} showCost={showCost} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} />}
+      {picking && <ItemPicker items={items} showCost={showCost} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} onPickMany={(picked) => { addSeveral(picked); setPicking(false); }} />}
       {receipt && <Print onDone={donePrinting}><Receipt {...receipt} /></Print>}
     </>
   );

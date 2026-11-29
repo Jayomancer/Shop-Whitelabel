@@ -2,10 +2,22 @@ import { useState } from 'react';
 import { EMPTY_VIEW, filterItems, itemCategories, SORTS, sortItems, STOCK_FILTERS, stockTotals } from '../../core/inventory-view';
 import type { Item } from '../../core/items';
 import { Dialog } from '../../ui/Dialog';
+import { readDevice, writeDevice } from '../../ui/device';
 import { amount } from '../../ui/money';
 
 /** The whole item list, for finding something to add to a sale. */
-export function ItemPicker({ items, showCost, onPick, onClose }: { items: Item[]; showCost: boolean; onPick: (item: Item) => void; onClose: () => void }) {
+export function ItemPicker({ items, showCost, onPick, onPickMany, onClose }: {
+  items: Item[];
+  showCost: boolean;
+  onPick: (item: Item) => void;
+  onPickMany: (items: Item[]) => void;
+  onClose: () => void;
+}) {
+  const [several, setSeveral] = useState(() => readDevice<boolean>('posPickSeveral', false) === true);
+  // Kept by item code, so picks stay while searching and filtering.
+  const [picked, setPicked] = useState<string[]>([]);
+  const chosen = picked.flatMap((sku) => items.find((i) => i.sku === sku) ?? []);
+  const toggle = (sku: string) => setPicked((now) => (now.includes(sku) ? now.filter((s) => s !== sku) : [...now, sku]));
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [stock, setStock] = useState('in');
@@ -16,7 +28,7 @@ export function ItemPicker({ items, showCost, onPick, onClose }: { items: Item[]
   const categories = [...new Set(items.flatMap(itemCategories))].sort((a, b) => a.localeCompare(b));
 
   return (
-    <Dialog title="Choose an item" onClose={onClose}>
+    <Dialog title={several ? 'Choose items' : 'Choose an item'} onClose={onClose}>
       <div className="stack">
         <div className="filters">
           <input type="search" aria-label="Search items" placeholder="Search name, code, category or supplier" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -31,12 +43,17 @@ export function ItemPicker({ items, showCost, onPick, onClose }: { items: Item[]
             {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
+        <label className="check">
+          <input type="checkbox" checked={several} onChange={(e) => { setSeveral(e.target.checked); setPicked([]); writeDevice('posPickSeveral', e.target.checked); }} />
+          Select several items
+        </label>
         <p className="muted">{shown.length} {shown.length === 1 ? 'item' : 'items'}, {totals.units} units, worth {amount(totals.value)}</p>
         {!shown.length && <p className="muted">No items match.</p>}
         <ul className="stack">
           {shown.slice(0, limit).map((item) => (
             <li key={item.sku}>
-              <button type="button" className="pick" disabled={item.stock <= 0} onClick={() => onPick(item)}>
+              <button type="button" className="pick" disabled={item.stock <= 0} aria-pressed={several ? picked.includes(item.sku) : undefined} onClick={() => (several ? toggle(item.sku) : onPick(item))}>
+                {several && <span className="tick" aria-hidden="true">{picked.includes(item.sku) ? '✓' : ''}</span>}
                 {item.photos[0] ? <img src={item.photos[0]} alt="" loading="lazy" /> : <span className="no-photo">No photo</span>}
                 <span>
                   <strong>{item.name}</strong>
@@ -52,6 +69,25 @@ export function ItemPicker({ items, showCost, onPick, onClose }: { items: Item[]
           ))}
         </ul>
         {shown.length > limit && <button type="button" onClick={() => setLimit(limit + 50)}>Show more</button>}
+        {several && (
+          <div className="picked">
+            {chosen.length > 0 && (
+              <ul aria-label="Selected items">
+                {chosen.map((item) => (
+                  <li key={item.sku}>
+                    <button type="button" onClick={() => toggle(item.sku)} aria-label={`Unselect ${item.name}`}>{item.name} ×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="row">
+              <button type="button" disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
+              <button type="button" className="accent" disabled={!chosen.length} onClick={() => onPickMany(chosen)}>
+                {chosen.length ? `Add ${chosen.length} ${chosen.length === 1 ? 'item' : 'items'} to cart` : 'Tap items to select'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </Dialog>
   );

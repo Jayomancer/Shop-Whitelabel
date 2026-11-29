@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cartProfit, lineProfit } from './cart';
+import { addMany, cartProfit, lineProfit } from './cart';
+import type { Item } from './items';
 import { parseDay, showDate, showDateTime } from './dates';
 import type { Line } from './sales';
 
@@ -28,5 +29,16 @@ describe('sale cost and profit', () => {
     const consigned = { ...line, sku: 'B', isConsigned: true, consignorPercent: 75 };
     expect(lineProfit(consigned)).toEqual({ cost: 210, profit: 70 });
     expect(cartProfit([line, consigned])).toEqual({ cost: 410, profit: 150 });
+  });
+});
+
+describe('adding several items', () => {
+  const item = (sku: string, stock: number): Item => ({ sku, name: sku, category: '', costPrice: 1, price: 2, stock, isConsigned: false, supplierName: '', consignPercent: null, description: '', condition: '', photos: [] });
+  it('adds what it can and says what it could not', () => {
+    const first = addMany([], [item('A', 1), item('B', 2)]);
+    expect(first.problem).toBe('');
+    const again = addMany(first.cart, [item('A', 1), item('B', 2)]);
+    expect(again.cart.map((l) => l.quantity)).toEqual([1, 2]);
+    expect(again.problem).toBe('Only 1 of A in stock.');
   });
 });
