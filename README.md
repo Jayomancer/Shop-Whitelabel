@@ -32,11 +32,12 @@ Never copy the code for a new shop.
 | 4b | Consignment, referrals, trade offers, live selling | Done, being tested |
 | 4c | Admin settings, smart hints, remaining extras (bulk actions, CSV, bundles, wording, color presets, payment info) | Done, being tested |
 | 4d | Home dashboard with reminders and sales trend, new-order alerts inside the app, stock filter | Done, being tested |
+| 4e | Inventory filters, sorting, saved view, stock value totals, table editing, extra categories, separate codes, photo viewer, photo shrinking on upload | Done, being tested |
 | 5 | This version replaces the old app on the main address | Waiting for approval |
 
 Still missing compared with the old app:
 
-- Inventory: supplier and consigned filters, sorting, cost and profit totals, table editing, extra categories per item, photo viewer, photo shrinking.
+- Inventory: shrinking photos that were already uploaded.
 - Reports: other date ranges, charts, unpaid and stock reports, Excel and PDF export.
 - Expenses: summary cards and filters. Customers: filters and top customer. Money: custom accounts, categories and sections.
 - Point of sale: inventory popup, consignment breakdown, undo removing from cart. Invoice download as image or PDF.

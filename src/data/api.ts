@@ -2,7 +2,9 @@ import shop from '@shop';
 import { resolveFlags, type FeatureKey, type Flags } from '../core/features';
 import { parseList } from '../core/format';
 import { photoList, type Item } from '../core/items';
+import { categoryList, packCategories } from '../core/store';
 import type { SaleRow, SaleStatus, toPayload } from '../core/sales';
+import { shrinkPhoto } from '../ui/shrink-image';
 import { supabase } from './supabase';
 
 export type Role = 'superadmin' | 'admin' | 'cashier';
@@ -68,16 +70,17 @@ async function readAll<T>(table: string, columns: string, orderBy: string): Prom
 }
 
 // ───────────── Items ─────────────
-type ItemRow = Omit<Item, 'photos'> & { imageUrl: string | null; imageUrls: unknown };
+type ItemRow = Omit<Item, 'photos' | 'extraCategories'> & { imageUrl: string | null; imageUrls: unknown; extra: string | null };
 
 export async function listItems(): Promise<Item[]> {
   const rows = await readAll<ItemRow>(
     'inventory',
-    'sku,name,category,costPrice:cost_price,price,stock,isConsigned:is_consigned,supplierName:supplier_name,consignPercent:consign_percent,description,condition:item_condition,imageUrl:image_url,imageUrls:image_urls',
+    'sku,name,category,costPrice:cost_price,price,stock,isConsigned:is_consigned,supplierName:supplier_name,consignPercent:consign_percent,description,condition:item_condition,imageUrl:image_url,imageUrls:image_urls,extra:extra_categories,createdAt:created_at',
     'sku',
   );
-  return rows.map(({ imageUrl, imageUrls, ...item }) => ({
+  return rows.map(({ imageUrl, imageUrls, extra, ...item }) => ({
     ...item,
+    extraCategories: categoryList('', extra),
     description: item.description ?? '',
     condition: item.condition ?? '',
     photos: photoList(imageUrl, imageUrls),
@@ -99,6 +102,8 @@ function toRow(item: Item) {
     item_condition: item.condition.trim() || null,
     image_url: item.photos[0] ?? null,
     image_urls: item.photos,
+    // Saved as "|Name|Other|". The main category is never repeated.
+    ...(item.extraCategories && { extra_categories: packCategories(item.category, item.extraCategories) }),
   };
 }
 
@@ -124,6 +129,19 @@ export async function updateItem(item: Item, previousStock: number): Promise<voi
 export async function deleteItem(sku: string): Promise<void> {
   const rows = check(await supabase.from('inventory').delete().eq('sku', sku).select('sku'));
   if (!rows?.length) throw new Error('The item was not deleted.');
+}
+
+/** Saves cells changed in the table. Stock is refused if a sale changed it in the meantime. */
+export async function saveItemChange(item: Item, change: Partial<Item>): Promise<void> {
+  const row: Record<string, unknown> = {};
+  for (const [key, column] of Object.entries(COLUMN_OF)) {
+    const value = change[key as keyof typeof COLUMN_OF];
+    if (value !== undefined) row[column] = typeof value === 'string' ? value.trim() : value;
+  }
+  let query = supabase.from('inventory').update(row).eq('sku', item.sku);
+  if (change.stock !== undefined) query = query.eq('stock', item.stock);
+  const rows = check(await query.select('sku'));
+  if (!rows?.length) throw new Error(change.stock !== undefined ? 'stock changed while you were editing. Reload and try again' : 'it was not saved');
 }
 
 /** Adds many items, in groups the database saves whole. */
@@ -167,13 +185,15 @@ export async function deleteItems(skus: string[]): Promise<void> {
 const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 export async function uploadPhoto(file: File, sku: string): Promise<string> {
-  const extension = PHOTO_TYPES[file.type];
-  if (!extension) throw new Error('Use a JPG, PNG, WebP or GIF picture.');
-  if (file.size > 5 * 1024 * 1024) throw new Error('Each picture must be 5 MB or smaller.');
+  if (!PHOTO_TYPES[file.type]) throw new Error('Use a JPG, PNG, WebP or GIF picture.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('Each picture must be 15 MB or smaller.');
+  const small = await shrinkPhoto(file);
+  const extension = PHOTO_TYPES[small.type]!;
+  if (small.size > 5 * 1024 * 1024) throw new Error('This picture is still over 5 MB. Please use a smaller one.');
   const safe = sku.replace(/[^A-Za-z0-9_-]/g, '_');
   const path = `${safe}-${crypto.randomUUID()}.${extension}`;
   const bucket = supabase.storage.from('inventory-images');
-  check(await bucket.upload(path, file, { cacheControl: '31536000', contentType: file.type }));
+  check(await bucket.upload(path, small, { cacheControl: '31536000', contentType: small.type }));
   return bucket.getPublicUrl(path).data.publicUrl;
 }
 

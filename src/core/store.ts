@@ -22,6 +22,11 @@ export function categoryList(main: string, extra: string | null): string[] {
   return [...new Set([main, ...(extra ?? '').split('|')].map((c) => c.trim()).filter(Boolean))];
 }
 
+export function packCategories(main: string, extra: string[]): string | null {
+  const list = categoryList('', extra.join('|')).filter((c) => c !== main);
+  return list.length ? `|${list.join('|')}|` : null;
+}
+
 /** Descriptions may contain simple markup; the store shows them as plain text. */
 export function plainText(html: string): string {
   return html

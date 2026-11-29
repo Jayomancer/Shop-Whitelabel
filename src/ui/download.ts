@@ -9,3 +9,12 @@ export function downloadCsv(name: string, rows: (string | number)[][]) {
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function downloadFile(name: string, content: Blob) {
+  const url = URL.createObjectURL(content);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -252,3 +252,14 @@ fieldset.entry { padding: 12px; }
 .bars span { width: 100%; max-width: 24px; background: var(--brand-primary); border-radius: 4px 4px 0 0; }
 .bars button:hover, .bars button:focus-visible { background: var(--brand-soft); }
 .toast { position: fixed; right: 12px; bottom: 12px; z-index: 5; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-top: 6px solid var(--brand-accent); border-radius: var(--radius); padding: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+/* Inventory table and photo viewer */
+button.picture { padding: 0; border: 0; background: none; }
+.product button.picture img { display: block; }
+.table-wrap.card { padding: 8px; }
+table.items input, table.items select { font-size: var(--fs-small); padding: 6px 8px; min-width: 90px; }
+table.items td:nth-child(3) input { min-width: 200px; }
+table.items img { display: block; width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
+table.items th, table.items td { text-align: left; }
+table.items .changed { border-color: var(--brand-accent); box-shadow: 0 0 0 2px var(--brand-accent); }
+.save-bar.card { position: sticky; top: 8px; z-index: 3; }
+.viewer { width: 100%; max-height: 60dvh; object-fit: contain; border-radius: 8px; background: var(--brand-soft); }

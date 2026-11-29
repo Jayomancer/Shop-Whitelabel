@@ -31,3 +31,26 @@ export async function shrinkImage(file: File): Promise<string> {
   }
   throw new Error('One photo is too detailed. Please use a smaller one.');
 }
+
+const LONGEST = 1600;
+
+/**
+ * Makes a product photo smaller before it is uploaded. Moving pictures are left alone,
+ * and the original is kept whenever redrawing would not make it smaller.
+ */
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  if (file.type === 'image/gif') return file;
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(`${file.name} could not be opened.`);
+  });
+  const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  // WebP keeps see-through backgrounds.
+  const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+  const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.85));
+  return small && small.size < file.size ? small : file;
+}

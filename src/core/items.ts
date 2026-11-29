@@ -11,6 +11,9 @@ export interface Item {
   description: string;
   condition: string;
   photos: string[];
+  /** Other categories the item also appears under. Left out when they should not be changed. */
+  extraCategories?: string[];
+  createdAt?: string;
 }
 
 export const CONDITIONS = ['Brand New', 'Sealed', 'Open box', 'Pre-owned', 'Loose', 'Damaged box', 'For parts'];
