@@ -328,3 +328,4 @@ input.missing { border-color: var(--brand-accent); border-width: 2px; }
 table.plain { width: 100%; border-collapse: collapse; }
 table.plain th, table.plain td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
 table.plain .sum td { font-weight: 700; }
+.count { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; background: var(--brand-accent); color: #1a1a1a; font-size: var(--fs-caption); font-weight: 700; }

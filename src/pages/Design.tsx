@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import shop from '@shop';
 import { errorText } from '../core/format';
+import { emptyHistory, record, step, type History } from '../core/history';
 import { LANDING_TYPES, type Json } from '../core/page';
 import { discardDraft, listVersions, loadPageConfig, publishPage, saveDraft, visitCounts, visitReach, type Version } from '../data/pages';
 import { listProducts } from '../data/store';
@@ -34,6 +35,17 @@ export function Design() {
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedDraft, setSavedDraft] = useState<Json | null>(null);
+  const [steps, setSteps] = useState<History<Json>>(emptyHistory);
+  const change = (next: Json) => {
+    setSteps((h) => record(h, config!, Date.now()));
+    setConfig(next);
+  };
+  const walk = (back: boolean) => {
+    const found = step(steps, config!, back);
+    if (!found) return;
+    setSteps(found.history);
+    setConfig(found.value);
+  };
 
   useEffect(() => {
     if (!data || base) return;
@@ -78,12 +90,13 @@ export function Design() {
       if (history && draft) await discardDraft();
       setBase(published);
       setConfig(published);
+      setSteps(emptyHistory());
       return 'Published.';
     });
 
   const edit = (next: Json, note: string) => {
     if (unsaved && !window.confirm('Replace what you are editing? Unsaved changes will be lost.')) return;
-    setConfig(next);
+    change(next);
     setMessage({ text: note, bad: false });
   };
 
@@ -99,7 +112,9 @@ export function Design() {
             {tabs.map((t) => <button key={t} className={tab === t ? 'primary' : ''} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'landing' ? 'Landing page' : 'Store page'}</button>)}
             <span className="spacer" />
             {history && <button disabled={busy || !unsaved} onClick={() => void run(async () => { await saveDraft(config, email); setSavedDraft(config); return 'Draft saved. Visitors cannot see it.'; })}>Save draft</button>}
-            <button disabled={busy || same(config, base)} onClick={() => edit(base!, 'Your edits were undone.')}>Undo edits</button>
+            <button disabled={busy || !steps.past.length} onClick={() => walk(true)}>Undo</button>
+            <button disabled={busy || !steps.future.length} onClick={() => walk(false)}>Redo</button>
+            <button disabled={busy || same(config, base)} onClick={() => edit(base!, 'All your edits were removed.')}>Discard edits</button>
             <button className="accent" disabled={busy || same(config, base)} onClick={() => void publish()}>Publish</button>
           </div>
           {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
@@ -114,7 +129,7 @@ export function Design() {
           )}
           <div className="designer">
             <div className="stack">
-              {tab === 'landing' ? <LandingPanel config={config} categories={categories} products={data?.products ?? []} onChange={setConfig} /> : <StorePanel config={config} categories={categories} products={data?.products ?? []} onChange={setConfig} />}
+              {tab === 'landing' ? <LandingPanel config={config} categories={categories} products={data?.products ?? []} onChange={change} /> : <StorePanel config={config} categories={categories} products={data?.products ?? []} onChange={change} />}
               {tab === 'landing' && visits.data && (
                 <details className="card">
                   <summary>Visitors, last 30 days</summary>

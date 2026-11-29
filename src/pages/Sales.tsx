@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { salesRows } from '../core/exports';
+import { dayKey } from '../core/finance';
 import { errorText, matches } from '../core/format';
 import { groupInvoices, isOpen, SALE_STATUSES, type Invoice, type SaleStatus } from '../core/sales';
 import { listItems, listSales, setSaleStatus } from '../data/api';
@@ -24,6 +25,8 @@ export function Sales() {
   const { flags, role } = useApp();
   const { data, error: loadError, reload } = useLoad(loadSales);
   const [query, setQuery] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const setStatus = (value: string) => setParams(value ? { status: value } : {}, { replace: true });
@@ -35,7 +38,7 @@ export function Sales() {
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   const shown = (data?.invoices ?? []).filter(
-    (i) => (!status || (status === 'unpaid' ? isOpen(i.status) : i.status === status)) && matches(query, i.invoiceNo, i.customerName, ...i.rows.map((r) => `${r.itemName} ${r.sku}`)),
+    (i) => (!from || dayKey(i.date) >= from) && (!to || dayKey(i.date) <= to) && (!status || (status === 'unpaid' ? isOpen(i.status) : i.status === status)) && matches(query, i.invoiceNo, i.customerName, ...i.rows.map((r) => `${r.itemName} ${r.sku}`)),
   );
   const total = (list: Invoice[]) => list.reduce((sum, i) => sum + i.total, 0);
   const unpaid = shown.filter((i) => i.status === 'Pending' || i.status === 'Reserved');
@@ -64,6 +67,8 @@ export function Sales() {
           <option value="unpaid">Not yet paid</option>
           {SALE_STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
+        <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {flags.exports && <button disabled={!shown.length} onClick={() => downloadCsv('sales', salesRows(shown, role !== 'cashier'))}>Download</button>}
       </div>
       {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}

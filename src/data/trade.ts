@@ -7,6 +7,12 @@ function check<T>({ data, error }: { data: T; error: { message: string } | null 
   return data;
 }
 
+export async function countNewTrades(): Promise<number> {
+  const { count, error } = await supabase.from('trade_offers').select('id', { count: 'exact', head: true }).eq('status', 'new');
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function listTrades(): Promise<Trade[]> {
   return check(
     await supabase.from('trade_offers')

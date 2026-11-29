@@ -9,6 +9,8 @@ import { Books } from './pages/Books';
 import { ArrangeMenu } from './ui/ArrangeMenu';
 import { Dialog } from './ui/Dialog';
 import { useDarkMode } from './ui/dark-mode';
+import { Offline } from './ui/Offline';
+import { useNewTrades } from './ui/use-new-trades';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
 import { Consignment } from './pages/Consignment';
@@ -80,6 +82,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   const canDarken = typeof state === 'object' && !!state?.flags.darkmode && !onStore;
   const [dark, toggleDark] = useDarkMode(canDarken);
   useEffect(() => setPanel(null), [location.pathname]);
+  const newTrades = useNewTrades(typeof state === 'object' && !!state?.flags.trade && !onStore, location.pathname);
 
   const signOut = (
     <button
@@ -147,7 +150,10 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     isHeading(entry) ? (
       <span className="nav-heading" key={entry}>{entry.slice(1)}</span>
     ) : (
-      <NavLink key={entry} to={entry}>{pages.find((p) => p.path === entry)!.label}</NavLink>
+      <NavLink key={entry} to={entry}>
+        {pages.find((p) => p.path === entry)!.label}
+        {entry === '/trade-offers' && newTrades > 0 && <span className="count" aria-label={`${newTrades} new`}>{newTrades}</span>}
+      </NavLink>
     ),
   );
   const canArrange = state.flags.menuorder && state.role !== 'cashier';
@@ -177,6 +183,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
           <div className="tools">{tools}</div>
         </aside>
         <main className="page">
+          <Offline />
           {error && <p className="error" role="alert">{error}</p>}
           <Routes>
             {pages.map((p) => (

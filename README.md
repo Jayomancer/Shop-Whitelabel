@@ -35,16 +35,19 @@ Never copy the code for a new shop.
 | 4e | Inventory filters, sorting, saved view, stock value totals, table editing, extra categories, separate codes, photo viewer, photo shrinking on upload | Done, being tested |
 | 4f | Reports with date ranges and comparison, chart, breakdowns, unpaid, consignor and stock reports, Excel download, print or save as PDF | Done, being tested |
 | 4g | Expense profit cards, period and category filters, where the money went; customer cards, filters and tap to call; your own money accounts and categories | Done, being tested |
+| 4h | Invoice picture or PDF, item popup, consignment split, undo cart removal | Done, being tested |
+| 4i | Online store: photo zoom, suggestions, recently viewed, price filter, remembered details | Done, being tested |
+| 4j | Excel import, arrange menu, dark mode, phone bottom bar, shrink uploaded photos, offline notice | Done, being tested |
+| 4k | Page designer: drag to reorder, copy, undo and redo, product picker, scroll statistics, fill with shop info | Done, being tested |
+| 4l | Downloads, consignor list, certificate pictures, space used, Books & Sales and Tax (beta, off by default) | Done, being tested |
 | 5 | This version replaces the old app on the main address | Waiting for approval |
 
-Still missing compared with the old app:
+Known differences from the old app:
 
-- Inventory: shrinking photos that were already uploaded.
-- Point of sale: inventory popup, consignment breakdown, undo removing from cart. Invoice download as image or PDF.
-- Settings: sales and customer export, consignor manager, certificate uploads for the store footer, usage meter, Books & Sales (beta), Tax (BIR).
-- Online store: photo zoom, suggested and recently viewed items, price filter, remembered checkout details.
-- Page designer: drag to reorder, product picker, scroll statistics, fill from shop details.
-- App: menu reordering, dark mode, phone bottom bar, Excel (.xlsx) import.
+- Page designer: no clicking a section in the preview to edit it.
+- Books & Sales has no number badge on the menu.
+- Downloads are on the Inventory, Sales and Customers screens; there is no single "download all" button.
+- Shrinking old photos keeps the originals, so it does not free storage space.
 
 The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same database.
 

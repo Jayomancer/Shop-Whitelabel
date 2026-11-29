@@ -136,6 +136,7 @@ export function Sections({ types, sections, categories, products, onChange }: { 
                 <button type="button" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => onChange(move(sections, i, -1))}>↑</button>
                 <button type="button" aria-label={`Move ${name} down`} disabled={i === sections.length - 1} onClick={() => onChange(move(sections, i, 1))}>↓</button>
                 <button type="button" onClick={() => set(i, { enabled: s.enabled === false })}>{s.enabled === false ? 'Show' : 'Hide'}</button>
+                <button type="button" disabled={sections.length >= 16} onClick={() => onChange([...sections.slice(0, i + 1), { ...structuredClone(s), id: `s${Date.now().toString(36)}` }, ...sections.slice(i + 1)])}>Copy</button>
                 <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? '' : id)}>{open === id ? 'Done' : 'Edit'}</button>
               </span>
             </div>
