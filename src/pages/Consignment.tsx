@@ -15,6 +15,7 @@ import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { DateInput } from '../ui/DateInput';
 import { showDate } from '../core/dates';
+import { SearchBox } from '../ui/SearchBox';
 
 async function load() {
   const [sales, consignment] = await Promise.all([listSales(), loadConsignment()]);
@@ -101,7 +102,7 @@ export function Consignment() {
             <button disabled={!data.consignors.length} onClick={() => setUsual(Object.fromEntries(data.consignors.map((c) => [c, String(data.consignment.defaults[c] ?? '')])))}>Usual shares</button>
           </div>
           <div className="filters">
-            <input type="search" aria-label="Search consigned sales" placeholder="Search item or invoice" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <SearchBox label="Search consigned sales" placeholder="Search item or invoice" value={query} onChange={(text) => setQuery(text)} />
             <select aria-label="Show" value={show} onChange={(e) => setShow(e.target.value as keyof typeof SHOW)}>
               {Object.entries(SHOW).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>

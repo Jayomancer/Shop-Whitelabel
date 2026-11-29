@@ -22,14 +22,24 @@ const ICONS = {
   arrange: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
   signout: 'M10 4H4v16h6M15 8l4 4-4 4M19 12H9',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  plus: 'M12 5v14M5 12h14',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  table: 'M3 5h18v14H3zM3 10h18M3 15h18M10 5v14',
+  filter: 'M3 5h18l-7 8v6l-4-2v-4z',
+  select: 'M4 4h16v16H4zM8 12l3 3 5-6',
+  import: 'M12 15V4M8 8l4-4 4 4M4 15v5h16v-5',
+  download: 'M12 4v11M8 11l4 4 4-4M4 15v5h16v-5',
+  shrink: 'M4 4l6 6M10 5v5H5M20 20l-6-6M14 19v-5h5',
+  save: 'M6 3h12v18l-6-4-6 4z',
+  reset: 'M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 3v5h5',
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
-export function MenuIcon({ name }: { name: string }) {
+export function MenuIcon({ name, size = 18 }: { name: string; size?: number }) {
   if (!Object.hasOwn(ICONS, name)) return null;
   return (
-    <svg className="menu-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="menu-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONS[name as IconName]} />
     </svg>
   );

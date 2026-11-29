@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { addMany, addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
 import { errorText, matches } from '../core/format';
 import type { Item } from '../core/items';
@@ -18,6 +18,7 @@ import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { ItemPicker } from './pos/ItemPicker';
 import { CartLine } from './pos/CartLine';
 import { DateInput } from '../ui/DateInput';
+import { SearchBox } from '../ui/SearchBox';
 
 export const CART_KEY = 'pos-cart';
 /** How many items the sales screen can list at once. */
@@ -74,7 +75,6 @@ export function Pos() {
     const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
     return () => window.clearTimeout(timer);
   }, [removed]);
-  const searchBox = useRef<HTMLInputElement>(null);
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   useEffect(() => {
@@ -265,17 +265,12 @@ export function Pos() {
               {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
             </select>
             {flags.itempicker && (
-              <button type="button" className="view-all" disabled={!data} onClick={() => setPicking(true)}>
+              <button type="button" className="with-icon" disabled={!data} onClick={() => setPicking(true)}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
                 View all items
               </button>
             )}
-            <span className="search-box">
-              {query && (
-                <button type="button" aria-label="Clear search" title="Clear search" onClick={() => { setQuery(''); setLimit(size); setError(''); searchBox.current?.focus(); }}>×</button>
-              )}
-              <input ref={searchBox} type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
-            </span>
+            <SearchBox label="Search or scan an item" autoFocus value={query} onChange={(text) => { setQuery(text); setLimit(size); setError(''); }} />
           </form>
           {!data && !loadError && <p className="muted">Loading items…</p>}
           {data && !shown.length && <p className="muted">No items in stock match.</p>}

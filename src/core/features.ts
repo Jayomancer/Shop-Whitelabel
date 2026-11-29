@@ -29,6 +29,7 @@ export const FEATURES = {
   itempicker: { label: 'Item list pop-up in point of sale', step: 4, ready: true },
   poscost: { label: 'Cost and profit in point of sale (not shown to cashiers)', step: 4, ready: true },
   menuicons: { label: 'Menu icons', step: 4, ready: true },
+  photoframe: { label: 'Reposition item photos', step: 4, ready: true },
   darkmode: { label: 'Dark mode', step: 4, ready: true },
   menuorder: { label: 'Arrange menu', step: 4, ready: true },
   bottombar: { label: 'Bottom menu bar on phones', step: 4, ready: true },

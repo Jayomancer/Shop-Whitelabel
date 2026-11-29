@@ -11,6 +11,7 @@ import { Print } from '../ui/Print';
 import { useLoad } from '../ui/use-load';
 import { OrderDialog } from './OrderDialog';
 import { showDateTime } from '../core/dates';
+import { SearchBox } from '../ui/SearchBox';
 
 export function Orders() {
   const { flags } = useApp();
@@ -50,7 +51,7 @@ export function Orders() {
     <>
       <Banner title="Online orders">{orders ? `${pending} waiting for you, ${orders.length} in total` : 'Orders from your online store'}</Banner>
       <div className="filters">
-        <input type="search" aria-label="Search orders" placeholder="Search order, customer or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchBox label="Search orders" placeholder="Search order, customer or phone" value={query} onChange={(text) => setQuery(text)} />
         <select aria-label="Order status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All orders</option>
           <option value="pending">Pending</option>

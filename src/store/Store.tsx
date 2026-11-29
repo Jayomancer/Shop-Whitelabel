@@ -18,6 +18,7 @@ import { storePayment } from '../core/payment';
 import { presetStyle } from '../core/presets';
 import { words } from '../core/wording';
 import { TrackDialog } from './TrackDialog';
+import { SearchBox } from '../ui/SearchBox';
 
 // The same saved cart as the current store, so a visitor keeps it after the switch.
 const CART = 'shop_public_store_cart_v1';
@@ -145,7 +146,7 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
       </section>
       <main>
         <div className="filters">
-          <input type="search" aria-label="Search products" placeholder="Search products" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <SearchBox label="Search products" placeholder="Search products" value={query} onChange={(text) => setQuery(text)} />
           <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c}>{c}</option>)}

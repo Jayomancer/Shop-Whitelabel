@@ -174,7 +174,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   return (
     <AppContext.Provider value={{ ...state, reload }}>
-      <div className={bottomBar ? 'shell with-bar' : 'shell'}>
+      <div className={['shell', bottomBar && 'with-bar', !state.flags.menuicons && 'no-icons'].filter(Boolean).join(' ')}>
         <aside>
           <div className="brand">
             <img src={shop.logo} alt="" />

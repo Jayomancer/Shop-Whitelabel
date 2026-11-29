@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
 import { itemHints } from '../core/hints';
 import { CONDITIONS, itemProblem, MAX_PHOTOS, nextTypeSku, suggestSku, type Item } from '../core/items';
@@ -8,6 +8,8 @@ import { useApp } from '../ui/app-context';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 import { Hints } from './Hints';
+import { newPic, PhotoList, type Pic } from './inventory/PhotoList';
+import { PhotoAdjust } from '../ui/PhotoAdjust';
 
 interface Props {
   /** The item being edited, or null to add a new one. */
@@ -26,15 +28,18 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
   );
   const [type, setType] = useState('');
   const [separate, setSeparate] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
+  const [pics, setPics] = useState<Pic[]>(() => (item?.photos ?? []).map((url) => ({ url })));
+  const [adjusting, setAdjusting] = useState<Pic | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof Item>(key: K, value: Item[K]) => setForm((prev) => ({ ...prev, [key]: value }));
-  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
-  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  // Previews of new files are released when the form closes.
+  const latest = useRef(pics);
+  latest.current = pics;
+  useEffect(() => () => latest.current.forEach((p) => p.file && URL.revokeObjectURL(p.url)), []);
   const options = [...new Set([...categories, form.category, ...(form.extraCategories ?? [])])].filter(Boolean);
   const extra = (form.extraCategories ?? []).filter((c) => c !== form.category);
-  const hints = !item && flags.smarthints ? itemHints(form, items, options, amount) : [];
+  const hints = !item && flags.smarthints ? itemHints({ ...form, photos: pics.map((p) => p.url) }, items, options, amount) : [];
 
   async function run(action: () => Promise<string>) {
     setBusy(true);
@@ -52,13 +57,13 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
     const next = { ...form, sku: item ? item.sku : form.sku.trim() || suggestSku(form.category, items.map((i) => i.sku)) };
     const problem = itemProblem(next);
     if (problem) return setError(problem);
-    if (next.photos.length + files.length > MAX_PHOTOS) return setError(`An item can have up to ${MAX_PHOTOS} pictures.`);
+    if (pics.length > MAX_PHOTOS) return setError(`An item can have up to ${MAX_PHOTOS} pictures.`);
     if (!item && separate && next.stock > 100) return setError('Give separate codes to up to 100 pieces at a time.');
     if (!item && items.some((i) => i.sku.toLowerCase() === next.sku.toLowerCase())) return setError(`Item code ${next.sku} already exists.`);
     void run(async () => {
-      const uploaded: string[] = [];
-      for (const file of files) uploaded.push(await uploadPhoto(file, next.sku));
-      const saved = { ...next, photos: [...next.photos, ...uploaded] };
+      const photos: string[] = [];
+      for (const pic of pics) photos.push(pic.file ? await uploadPhoto(pic.file, next.sku) : pic.url);
+      const saved = { ...next, photos };
       if (item) await updateItem(saved, item.stock);
       else if (separate && saved.stock > 1) {
         const pieces = separatePieces(saved, items.map((i) => i.sku));
@@ -85,6 +90,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
   );
 
   return (
+    <>
     <Dialog title={item ? 'Edit item' : 'Add item'} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <label>Name<input required value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
@@ -144,21 +150,23 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
         <label>Description<textarea rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} /></label>
         <label>
           Add pictures
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={(e) => setFiles([...(e.target.files ?? [])])} />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            multiple
+            onChange={(e) => {
+              const added = [...(e.target.files ?? [])].map(newPic);
+              setPics((now) => [...now, ...added]);
+              // Lets the same file be chosen again after removing it.
+              e.target.value = '';
+            }}
+          />
         </label>
-        {(form.photos.length > 0 || previews.length > 0) && (
-          <ul className="photos">
-            {form.photos.map((url, i) => (
-              <li key={url}>
-                <img src={url} alt={`Picture ${i + 1}`} />
-                {i === 0 ? <small>Main picture</small> : <button type="button" onClick={() => set('photos', [url, ...form.photos.filter((u) => u !== url)])}>Make main</button>}
-                <button type="button" onClick={() => set('photos', form.photos.filter((u) => u !== url))}>Remove</button>
-              </li>
-            ))}
-            {previews.map((url) => (
-              <li key={url}><img src={url} alt="New picture" /><small>New</small></li>
-            ))}
-          </ul>
+        {pics.length > 0 && (
+          <>
+            {pics.length > 1 && <small className="muted">Drag a picture, or use the arrows, to change the order. The first is the main picture.</small>}
+            <PhotoList pics={pics} canAdjust={flags.photoframe} onChange={setPics} onAdjust={setAdjusting} />
+          </>
         )}
         <Hints hints={hints} onUse={(values) => setForm((prev) => ({ ...prev, ...values }))} />
         {error && <p className="error" role="alert">{error}</p>}
@@ -168,5 +176,16 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
         </div>
       </form>
     </Dialog>
+    {adjusting && (
+      <PhotoAdjust
+        source={adjusting.file ?? adjusting.url}
+        onClose={() => setAdjusting(null)}
+        onDone={(file) => {
+          setPics((now) => now.map((p) => (p === adjusting ? newPic(file) : p)));
+          setAdjusting(null);
+        }}
+      />
+    )}
+    </>
   );
 }

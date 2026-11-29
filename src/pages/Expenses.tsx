@@ -19,6 +19,7 @@ import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { DateInput } from '../ui/DateInput';
 import { showDate } from '../core/dates';
+import { SearchBox } from '../ui/SearchBox';
 
 interface Draft {
   id: number | null;
@@ -122,7 +123,7 @@ export function Expenses() {
       </div>
       {data && profit && <ProfitCards period={periodName} cards={profitCards(data.invoices, data.expenses, month, data.consignment)} stock={flags.inventory ? data.stock : null} consignment={flags.consignment} />}
       <div className="filters">
-        <input type="search" aria-label="Search expenses" placeholder="Search expenses" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchBox label="Search expenses" placeholder="Search expenses" value={query} onChange={(text) => setQuery(text)} />
         <select aria-label="Category" value={chosen} onChange={(e) => setCategory(e.target.value)}>
           <option value="">All categories</option>
           {categories.map((c) => <option key={c}>{c}</option>)}

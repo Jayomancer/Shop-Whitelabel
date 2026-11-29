@@ -4,6 +4,7 @@ import type { Item } from '../../core/items';
 import { Dialog } from '../../ui/Dialog';
 import { readDevice, writeDevice } from '../../ui/device';
 import { amount } from '../../ui/money';
+import { SearchBox } from '../../ui/SearchBox';
 
 /** The whole item list, for finding something to add to a sale. */
 export function ItemPicker({ items, showCost, onPick, onPickMany, onClose }: {
@@ -22,7 +23,11 @@ export function ItemPicker({ items, showCost, onPick, onPickMany, onClose }: {
   const [category, setCategory] = useState('');
   const [stock, setStock] = useState('in');
   const [sort, setSort] = useState('name');
-  const [limit, setLimit] = useState(50);
+  const [size, setSize] = useState(() => {
+    const kept = readDevice<number>('pickerSize', 50);
+    return [24, 50, 100, 200].includes(kept) ? kept : 50;
+  });
+  const [limit, setLimit] = useState(size);
   const shown = sortItems(filterItems(items, { ...EMPTY_VIEW, category, stock }, query), sort);
   const totals = stockTotals(shown);
   const categories = [...new Set(items.flatMap(itemCategories))].sort((a, b) => a.localeCompare(b));
@@ -31,7 +36,10 @@ export function ItemPicker({ items, showCost, onPick, onPickMany, onClose }: {
     <Dialog title={several ? 'Choose items' : 'Choose an item'} onClose={onClose}>
       <div className="stack">
         <div className="filters">
-          <input type="search" aria-label="Search items" placeholder="Search name, code, category or supplier" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('pickerSize', next); }}>
+            {[24, 50, 100, 200].map((n) => <option key={n} value={n}>Show {n}</option>)}
+          </select>
+          <SearchBox label="Search items" placeholder="Search name, code, category or supplier" autoFocus value={query} onChange={(text) => setQuery(text)} />
           <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c}>{c}</option>)}
@@ -68,7 +76,7 @@ export function ItemPicker({ items, showCost, onPick, onPickMany, onClose }: {
             </li>
           ))}
         </ul>
-        {shown.length > limit && <button type="button" onClick={() => setLimit(limit + 50)}>Show more</button>}
+        {shown.length > limit && <button type="button" onClick={() => setLimit(limit + size)}>Show more</button>}
         {several && (
           <div className="picked">
             {chosen.length > 0 && (

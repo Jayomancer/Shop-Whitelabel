@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { move, readCodes } from '../core/page';
 import type { Product } from '../core/store';
+import { SearchBox } from '../ui/SearchBox';
 
 /** Choose which products a section shows, in order. */
 export function SkuPicker({ label, value, products, onChange }: { label: string; value: unknown; products: Product[]; onChange: (value: string) => void }) {
@@ -27,7 +28,7 @@ export function SkuPicker({ label, value, products, onChange }: { label: string;
           </div>
         );
       })}
-      <label>Find a product<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      <SearchBox label="Find a product" value={query} onChange={setQuery} />
       <ul className="stack picker">
         {found.slice(0, 30).map((p) => (
           <li className="row" key={p.sku}>

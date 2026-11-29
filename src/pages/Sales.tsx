@@ -16,6 +16,7 @@ import { useLoad } from '../ui/use-load';
 import { InvoiceDialog } from './InvoiceDialog';
 import { DateInput } from '../ui/DateInput';
 import { showDate } from '../core/dates';
+import { SearchBox } from '../ui/SearchBox';
 
 async function loadSales() {
   const [rows, items] = await Promise.all([listSales(), listItems()]);
@@ -62,7 +63,7 @@ export function Sales() {
     <>
       <Banner title="Sales">{data ? `Paid: ${amount(total(sold))}. Not yet paid: ${amount(total(unpaid))}.` : 'Your invoices'}</Banner>
       <div className="filters">
-        <input type="search" aria-label="Search sales" placeholder="Search invoice, customer or item" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchBox label="Search sales" placeholder="Search invoice, customer or item" value={query} onChange={(text) => setQuery(text)} />
         <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           <option value="unpaid">Not yet paid</option>

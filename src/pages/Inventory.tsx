@@ -21,9 +21,14 @@ import { ItemForm } from './ItemForm';
 import { ItemTable } from './ItemTable';
 import { PhotoViewer } from './PhotoViewer';
 import { ShrinkPhotos } from './inventory/ShrinkPhotos';
+import { SearchBox } from '../ui/SearchBox';
+import { MenuIcon } from '../ui/MenuIcon';
+import { MoreMenu } from '../ui/MoreMenu';
 
-const PAGE = 50;
+/** How many items can be listed at once. */
+const PAGE_SIZES = [24, 50, 100, 200];
 const savedView = (): ItemView => ({ ...EMPTY_VIEW, ...readDevice<Partial<ItemView>>('inventoryView', {}) });
+const FILTERS = ['category', 'supplier', 'stock', 'consigned'] as const;
 
 export function Inventory() {
   const { categories, flags, role } = useApp();
@@ -37,14 +42,20 @@ export function Inventory() {
     return stock ? { ...EMPTY_VIEW, layout: savedView().layout, stock } : savedView();
   });
   const [saved, setSaved] = useState(savedView);
-  const [limit, setLimit] = useState(PAGE);
+  const [size, setSize] = useState(() => {
+    const kept = readDevice<number>('inventorySize', 50);
+    return PAGE_SIZES.includes(kept) ? kept : 50;
+  });
+  const [limit, setLimit] = useState(size);
+  // The filter choices stay tucked away unless one is already in use.
+  const [filtering, setFiltering] = useState(() => FILTERS.some((k) => view[k]));
   const [edits, setEdits] = useState<Edits>({});
   const [viewing, setViewing] = useState<Item | null>(null);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const change = (patch: Partial<ItemView>) => {
     setView((v) => ({ ...v, ...patch }));
-    setLimit(PAGE);
+    setLimit(size);
   };
   // Home screen buttons open the form straight away.
   const [editing, setEditing] = useState<Item | 'new' | null>(params.has('add') ? 'new' : null);
@@ -76,6 +87,8 @@ export function Inventory() {
   const page = shown.slice(0, limit);
   const totals = stockTotals(shown);
   const isSaved = (Object.keys(EMPTY_VIEW) as (keyof ItemView)[]).every((k) => view[k] === saved[k]);
+  const isDefault = (Object.keys(EMPTY_VIEW) as (keyof ItemView)[]).every((k) => saved[k] === EMPTY_VIEW[k] && view[k] === EMPTY_VIEW[k]);
+  const filterCount = FILTERS.filter((k) => view[k]).length;
 
   // Only items that still exist count as selected.
   const chosen = (picked ?? []).filter((sku) => items?.some((i) => i.sku === sku));
@@ -143,41 +156,58 @@ export function Inventory() {
     <>
       <Banner title="Inventory">{items ? `${items.length} items, ${items.reduce((n, i) => n + i.stock, 0)} in stock` : 'Your products'}</Banner>
       <div className="filters">
-        <input type="search" aria-label="Search items" placeholder="Search name, code or supplier" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
-        <select aria-label="Category" value={view.category} onChange={(e) => change({ category: e.target.value })}>
-          <option value="">All categories</option>
-          {[...new Set([...all, view.category])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}
+        <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('inventorySize', next); }}>
+          {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
         </select>
-        <select aria-label="Supplier" value={view.supplier} onChange={(e) => change({ supplier: e.target.value })}>
-          <option value="">All suppliers</option>
-          {[...new Set([...suppliers(items ?? []), view.supplier])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <select aria-label="Stock" value={view.stock} onChange={(e) => change({ stock: e.target.value })}>
-          {STOCK_FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        {flags.consignment && (
-          <select aria-label="Consigned" value={view.consigned} onChange={(e) => change({ consigned: e.target.value as ItemView['consigned'] })}>
-            <option value="">Own and consigned</option>
-            <option value="yes">Consigned only</option>
-            <option value="no">Own stock only</option>
-          </select>
-        )}
+        <button type="button" className="with-icon" disabled={!query && !filterCount} title="Clear the search and filters" onClick={() => { setQuery(''); change({ category: '', supplier: '', stock: '', consigned: '' }); }}>
+          <MenuIcon name="grid" />View all items
+        </button>
+        <SearchBox label="Search items" placeholder="Search name, code or supplier" value={query} onChange={(text) => { setQuery(text); setLimit(size); }} />
+      </div>
+      <div className="filters toolbar">
+        <button className="primary with-icon" disabled={!items} onClick={() => setEditing('new')}><MenuIcon name="plus" />Add item</button>
+        <button type="button" className="with-icon" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+          <MenuIcon name="filter" />Filters{filterCount > 0 && <span className="count">{filterCount}</span>}
+        </button>
         <select aria-label="Sort by" value={view.sort} onChange={(e) => change({ sort: e.target.value })}>
           {SORTS.map(([value, label]) => <option key={value} value={value}>Sort: {label}</option>)}
         </select>
+        <span className="spacer" />
+        <button className="with-icon" disabled={!shown.length} aria-pressed={!!picked} onClick={() => { bulk.clear(); setPicked(picked ? null : []); }}><MenuIcon name="select" />{picked ? 'Stop selecting' : 'Select'}</button>
+        <div className="segmented" role="group" aria-label="Layout">
+          <button type="button" className="with-icon" aria-pressed={view.layout !== 'table'} onClick={() => change({ layout: 'cards' })}><MenuIcon name="grid" />Cards</button>
+          <button type="button" className="with-icon" aria-pressed={view.layout === 'table'} title="Edit in a table" onClick={() => change({ layout: 'table' })}><MenuIcon name="table" />Table</button>
+        </div>
+        <MoreMenu>
+          <button className="with-icon" disabled={!items} onClick={() => setImporting(true)}><MenuIcon name="import" />Import items</button>
+          <button className="with-icon" disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}><MenuIcon name="download" />Download list</button>
+          {manager && flags.shrinkphotos && <button className="with-icon" disabled={!items} onClick={() => setShrinking(true)}><MenuIcon name="shrink" />Shrink photos</button>}
+          <button className="with-icon" disabled={isSaved} onClick={() => keepView(view)}><MenuIcon name="save" />{isSaved ? 'View is saved' : 'Save this view'}</button>
+          {!isDefault && <button className="with-icon" onClick={() => { keepView(EMPTY_VIEW); setQuery(''); }}><MenuIcon name="reset" />Reset view</button>}
+        </MoreMenu>
       </div>
-      <div className="filters">
-        <button className="primary" disabled={!items} onClick={() => setEditing('new')}>Add item</button>
-        <button disabled={!items} onClick={() => setImporting(true)}>Import</button>
-        {manager && flags.shrinkphotos && <button disabled={!items} onClick={() => setShrinking(true)}>Shrink photos</button>}
-        <button disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}>Download</button>
-        <button disabled={!shown.length} aria-pressed={!!picked} onClick={() => { bulk.clear(); setPicked(picked ? null : []); }}>{picked ? 'Stop selecting' : 'Select'}</button>
-        <button aria-pressed={view.layout === 'table'} onClick={() => change({ layout: view.layout === 'table' ? 'cards' : 'table' })}>{view.layout === 'table' ? 'Show cards' : 'Edit in a table'}</button>
-        <button disabled={isSaved} onClick={() => keepView(view)}>{isSaved ? '✓ Saved view' : 'Save view'}</button>
-        {!(Object.keys(EMPTY_VIEW) as (keyof ItemView)[]).every((k) => saved[k] === EMPTY_VIEW[k] && view[k] === EMPTY_VIEW[k]) && (
-          <button onClick={() => { keepView(EMPTY_VIEW); setQuery(''); }}>Reset view</button>
-        )}
-      </div>
+      {filtering && (
+        <div className="filters card filter-panel">
+          <select aria-label="Category" value={view.category} onChange={(e) => change({ category: e.target.value })}>
+            <option value="">All categories</option>
+            {[...new Set([...all, view.category])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select aria-label="Supplier" value={view.supplier} onChange={(e) => change({ supplier: e.target.value })}>
+            <option value="">All suppliers</option>
+            {[...new Set([...suppliers(items ?? []), view.supplier])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select aria-label="Stock" value={view.stock} onChange={(e) => change({ stock: e.target.value })}>
+            {STOCK_FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {flags.consignment && (
+            <select aria-label="Consigned" value={view.consigned} onChange={(e) => change({ consigned: e.target.value as ItemView['consigned'] })}>
+              <option value="">Own and consigned</option>
+              <option value="yes">Consigned only</option>
+              <option value="no">Own stock only</option>
+            </select>
+          )}
+        </div>
+      )}
       {items && (
         <div className="grid stats">
           <Stat label="Units listed" value={String(totals.units)} note={`${shown.length} ${shown.length === 1 ? 'item' : 'items'}`} />
@@ -250,7 +280,7 @@ export function Inventory() {
           ))}
         </ul>
       )}
-      {shown.length > limit && <button onClick={() => setLimit(limit + PAGE)}>Show more ({shown.length - limit} left)</button>}
+      {shown.length > limit && <button onClick={() => setLimit(limit + size)}>Show more ({shown.length - limit} left)</button>}
       {viewing && <PhotoViewer item={viewing} onClose={() => setViewing(null)} />}
       {editing && items && (
         <ItemForm

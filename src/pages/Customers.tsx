@@ -15,6 +15,7 @@ import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { showDate } from '../core/dates';
+import { SearchBox } from '../ui/SearchBox';
 
 async function load() {
   const [customers, rows] = await Promise.all([listCustomers(), listSales()]);
@@ -77,7 +78,7 @@ export function Customers() {
         </div>
       )}
       <div className="filters">
-        <input type="search" aria-label="Search customers" placeholder="Search name, phone or email" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <SearchBox label="Search customers" placeholder="Search name, phone or email" value={query} onChange={(text) => setQuery(text)} />
         <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
           {Object.entries(SORTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

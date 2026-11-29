@@ -16,6 +16,7 @@ import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { showDate } from '../core/dates';
+import { SearchBox } from '../ui/SearchBox';
 
 async function load() {
   const [referrals, items, sales, config] = await Promise.all([loadReferrals(), listItems(), listSales(), loadPageConfig().catch(() => ({}))]);
@@ -200,7 +201,7 @@ function Editor({ initial, inventory, slow, busy, message, onSave, onClose }: { 
           <button type="button" disabled={!picked.length} onClick={() => set({ rewards: {} })}>Clear</button>
         </div>
         <div className="filters">
-          <input type="search" aria-label="Search items" placeholder="Search items" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <SearchBox label="Search items" placeholder="Search items" value={query} onChange={(text) => setQuery(text)} />
           <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c}>{c}</option>)}
