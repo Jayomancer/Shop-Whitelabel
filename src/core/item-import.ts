@@ -1,4 +1,4 @@
-/** Adding and updating many items from a spreadsheet file (CSV). */
+/** Adding and updating many items from a spreadsheet file (CSV or Excel). */
 import { parseCsv } from './csv';
 import type { Item } from './items';
 
@@ -35,8 +35,11 @@ const header = (v: string) => v.trim().toLowerCase().replace(/[\s-]+/g, '_');
 const cellText = (v: string | undefined) => (v ?? '').trim().replace(/^'(?=[=+\-@])/, '');
 const number = (v: string) => Number(v.replace(/[^\d.\-]/g, '') || 'x');
 
-export function readImport(content: string): { rows: ImportRow[]; errors: string[] } {
-  const [head, ...body] = parseCsv(content);
+export const readImport = (content: string) => readImportRows(parseCsv(content));
+
+/** The same rules for rows read from a CSV or an Excel file. */
+export function readImportRows(table: string[][]): { rows: ImportRow[]; errors: string[] } {
+  const [head, ...body] = table;
   if (!head) return { rows: [], errors: ['The file is empty.'] };
   const at = new Map<Column, number>();
   head.map(header).forEach((name, index) => {

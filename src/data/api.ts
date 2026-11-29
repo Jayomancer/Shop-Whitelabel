@@ -1,5 +1,6 @@
 import shop from '@shop';
 import { resolveFlags, type FeatureKey, type Flags } from '../core/features';
+import { swapPhoto } from '../core/photo-shrink';
 import { parseList } from '../core/format';
 import { photoList, type Item } from '../core/items';
 import { categoryList, packCategories } from '../core/store';
@@ -195,6 +196,18 @@ export async function uploadPhoto(file: File, sku: string): Promise<string> {
   const bucket = supabase.storage.from('inventory-images');
   check(await bucket.upload(path, small, { cacheControl: '31536000', contentType: small.type }));
   return bucket.getPublicUrl(path).data.publicUrl;
+}
+
+/** Where this shop's own pictures are served from. */
+export const photoStorageStart = () => supabase.storage.from('inventory-images').getPublicUrl('x').data.publicUrl.slice(0, -1);
+
+/** Points an item at a new copy of one picture, reading the newest list first. */
+export async function replacePhoto(sku: string, from: string, to: string): Promise<void> {
+  const item = (await listItems()).find((i) => i.sku === sku);
+  if (!item?.photos.includes(from)) throw new Error('The item changed. Reload and try again.');
+  const photos = swapPhoto(item.photos, from, to);
+  const rows = check(await supabase.from('inventory').update({ image_url: photos[0], image_urls: photos }).eq('sku', sku).select('sku'));
+  if (!rows?.length) throw new Error('The picture was not saved.');
 }
 
 // ───────────── Sales ─────────────

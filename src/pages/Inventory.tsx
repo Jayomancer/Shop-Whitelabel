@@ -20,6 +20,7 @@ import { ImportDialog } from './ImportDialog';
 import { ItemForm } from './ItemForm';
 import { ItemTable } from './ItemTable';
 import { PhotoViewer } from './PhotoViewer';
+import { ShrinkPhotos } from './inventory/ShrinkPhotos';
 
 const PAGE = 50;
 const savedView = (): ItemView => ({ ...EMPTY_VIEW, ...readDevice<Partial<ItemView>>('inventoryView', {}) });
@@ -51,6 +52,7 @@ export function Inventory() {
   const [message, setMessage] = useState('');
   const donePrinting = useCallback(() => setLabels(null), []);
   const [importing, setImporting] = useState(params.has('import'));
+  const [shrinking, setShrinking] = useState(false);
   // null means not selecting.
   const [picked, setPicked] = useState<string[] | null>(null);
   const [changing, setChanging] = useState(false);
@@ -167,6 +169,7 @@ export function Inventory() {
       <div className="filters">
         <button className="primary" disabled={!items} onClick={() => setEditing('new')}>Add item</button>
         <button disabled={!items} onClick={() => setImporting(true)}>Import</button>
+        {manager && flags.shrinkphotos && <button disabled={!items} onClick={() => setShrinking(true)}>Shrink photos</button>}
         <button disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}>Download</button>
         <button disabled={!shown.length} aria-pressed={!!picked} onClick={() => { bulk.clear(); setPicked(picked ? null : []); }}>{picked ? 'Stop selecting' : 'Select'}</button>
         <button aria-pressed={view.layout === 'table'} onClick={() => change({ layout: view.layout === 'table' ? 'cards' : 'table' })}>{view.layout === 'table' ? 'Show cards' : 'Edit in a table'}</button>
@@ -288,6 +291,7 @@ export function Inventory() {
           onFailed={() => void reload()}
         />
       )}
+      {shrinking && items && <ShrinkPhotos items={items} onClose={() => setShrinking(false)} onDone={() => void reload()} />}
       {labels && <Print onDone={donePrinting}><Labels {...labels} /></Print>}
     </>
   );

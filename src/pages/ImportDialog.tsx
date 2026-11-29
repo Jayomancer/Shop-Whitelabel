@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { errorText } from '../core/format';
-import { itemRows, planImport, readImport, type ImportMode, type ImportRow } from '../core/item-import';
+import { itemRows, planImport, readImport, readImportRows, type ImportMode, type ImportRow } from '../core/item-import';
+import { readXlsx } from '../core/xlsx-read';
 import type { Item } from '../core/items';
 import { createItems, listItems, patchItems } from '../data/api';
 import { useApp } from '../ui/app-context';
@@ -30,9 +31,10 @@ export function ImportDialog({ onClose, onDone, onFailed }: Props) {
     if (!chosen) return;
     setBusy(true);
     try {
-      if (!/\.csv$/i.test(chosen.name)) throw new Error('Choose a CSV file. In Excel or Google Sheets, save or download as CSV.');
+      const excel = /\.xlsx$/i.test(chosen.name);
+      if (!excel && !/\.csv$/i.test(chosen.name)) throw new Error('Choose an Excel (.xlsx) or CSV file.');
       if (chosen.size > 2 * 1024 * 1024) throw new Error('The file is larger than 2 MB.');
-      const read = readImport(await chosen.text());
+      const read = excel ? readImportRows(await readXlsx(new Uint8Array(await chosen.arrayBuffer()))) : readImport(await chosen.text());
       if (read.errors.length) setErrors(read.errors);
       else setFile({ rows: read.rows, items: await listItems() });
     } catch (e) {
@@ -69,9 +71,9 @@ export function ImportDialog({ onClose, onDone, onFailed }: Props) {
   return (
     <Dialog title="Import items" onClose={onClose}>
       <div className="stack">
-        <p>Add or update many items from a CSV file. The columns <strong>sku</strong> and <strong>name</strong> are needed. Empty cells on existing items are left as they are. Pictures are added by editing each item.</p>
+        <p>Add or update many items from an Excel or CSV file. Only the first sheet is read. The columns <strong>sku</strong> and <strong>name</strong> are needed. Empty cells on existing items are left as they are. Pictures are added by editing each item.</p>
         <button onClick={() => downloadCsv('import-template', itemRows([EXAMPLE(usualCategory)]))}>Download an example file</button>
-        <label>CSV file<input type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => void choose(e.target.files?.[0])} /></label>
+        <label>Excel or CSV file<input type="file" accept=".xlsx,.csv,text/csv" disabled={busy} onChange={(e) => void choose(e.target.files?.[0])} /></label>
         <label>
           When an item code already exists
           <select value={mode} disabled={busy} onChange={(e) => setMode(e.target.value as ImportMode)}>

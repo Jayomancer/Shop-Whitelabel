@@ -3,6 +3,11 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import shop from '@shop';
 import { errorText } from './core/format';
+import { EMPTY_MENU, isHeading, shownMenu, type MenuLayout } from './core/menu';
+import { loadMenu } from './data/menu';
+import { ArrangeMenu } from './ui/ArrangeMenu';
+import { Dialog } from './ui/Dialog';
+import { useDarkMode } from './ui/dark-mode';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
 import { Consignment } from './pages/Consignment';
@@ -63,6 +68,17 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     }
   }, [userId, email]);
   useEffect(() => void reload(), [reload]);
+  const [menu, setMenu] = useState<MenuLayout>(EMPTY_MENU);
+  const [panel, setPanel] = useState<'arrange' | 'more' | null>(null);
+  const arranging = typeof state === 'object' && !!state?.flags.menuorder;
+  // The usual order is fine if the saved one cannot be read.
+  useEffect(() => {
+    if (arranging) loadMenu().then(setMenu, () => {});
+  }, [arranging]);
+  const onStore = location.pathname === '/store' || (location.pathname === '/' && location.search.includes('p='));
+  const canDarken = typeof state === 'object' && !!state?.flags.darkmode && !onStore;
+  const [dark, toggleDark] = useDarkMode(canDarken);
+  useEffect(() => setPanel(null), [location.pathname]);
 
   const signOut = (
     <button
@@ -100,7 +116,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   }
 
   // Staff can look at the store, and shared product links (/?p=...) open it.
-  if (location.pathname === '/store' || (location.pathname === '/' && location.search.includes('p='))) {
+  if (onStore) {
     return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} trade={state.flags.trade} live={state.flags.live} referrals={state.flags.referrals} extras={state.flags.storeextras} staff />;
   }
 
@@ -123,21 +139,40 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/settings', label: 'Settings', show: true, element: <Settings /> },
   ].filter((p) => p.show);
 
+  const paths = pages.map((p) => p.path);
+  const entries = shownMenu(paths, state.flags.menuorder ? menu : EMPTY_MENU);
+  const links = entries.map((entry) =>
+    isHeading(entry) ? (
+      <span className="nav-heading" key={entry}>{entry.slice(1)}</span>
+    ) : (
+      <NavLink key={entry} to={entry}>{pages.find((p) => p.path === entry)!.label}</NavLink>
+    ),
+  );
+  const canArrange = state.flags.menuorder && state.role !== 'cashier';
+  const tools = (
+    <>
+      {canDarken && <button aria-pressed={dark} onClick={toggleDark}>{dark ? 'Light mode' : 'Dark mode'}</button>}
+      {canArrange && <button onClick={() => setPanel('arrange')}>Arrange menu</button>}
+      {signOut}
+    </>
+  );
+  // The phone bar holds the four most used screens that are available.
+  const bar = ['/dashboard', '/pos', '/inventory', '/sales'].flatMap((path) => pages.filter((p) => p.path === path && entries.includes(path)));
+  const bottomBar = state.flags.bottombar;
+
   return (
     <AppContext.Provider value={{ ...state, reload }}>
-      <div className="shell">
+      <div className={bottomBar ? 'shell with-bar' : 'shell'}>
         <aside>
           <div className="brand">
             <img src={shop.logo} alt="" />
             <strong>{shop.name}</strong>
           </div>
           <nav>
-            {pages.map((p) => (
-              <NavLink key={p.path} to={p.path}>{p.label}</NavLink>
-            ))}
+            {links}
             {state.flags.storefront && <Link to="/store">View store</Link>}
           </nav>
-          {signOut}
+          <div className="tools">{tools}</div>
         </aside>
         <main className="page">
           {error && <p className="error" role="alert">{error}</p>}
@@ -149,6 +184,24 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
           </Routes>
         </main>
       </div>
+      {bottomBar && (
+        <div className="bottom-bar">
+          {bar.map((p) => <NavLink key={p.path} to={p.path}>{p.label}</NavLink>)}
+          <button aria-expanded={panel === 'more'} onClick={() => setPanel('more')}>More</button>
+        </div>
+      )}
+      {panel === 'more' && (
+        <Dialog title="Menu" onClose={() => setPanel(null)}>
+          <div className="stack">
+            <nav className="sheet" onClick={(e) => (e.target as HTMLElement).closest('a') && setPanel(null)}>
+              {links}
+              {state.flags.storefront && <Link to="/store">View store</Link>}
+            </nav>
+            <div className="actions">{tools}</div>
+          </div>
+        </Dialog>
+      )}
+      {panel === 'arrange' && <ArrangeMenu pages={pages} layout={menu} onSaved={setMenu} onClose={() => setPanel(null)} />}
       {state.flags.sales && state.flags.orderalerts && <OrderAlerts />}
     </AppContext.Provider>
   );

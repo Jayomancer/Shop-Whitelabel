@@ -27,6 +27,10 @@ export const FEATURES = {
   live: { label: 'Live selling', step: 4, ready: true },
   money: { label: 'Money tracker', step: 4, ready: true },
   itempicker: { label: 'Item list pop-up in point of sale', step: 4, ready: true },
+  darkmode: { label: 'Dark mode', step: 4, ready: true },
+  menuorder: { label: 'Arrange menu', step: 4, ready: true },
+  bottombar: { label: 'Bottom menu bar on phones', step: 4, ready: true },
+  shrinkphotos: { label: 'Shrink large photos', step: 4, ready: true },
   storeextras: { label: 'Store price filter, photo zoom, suggestions and saved details', step: 4, ready: true },
   invoicefiles: { label: 'Invoice image and PDF download', step: 4, ready: true },
 } satisfies Record<string, { label: string; step: 2 | 3 | 4; ready: boolean; off?: boolean }>;
