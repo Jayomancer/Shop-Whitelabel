@@ -10,9 +10,10 @@ import { amount } from '../ui/money';
 import { Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { showDateTime } from '../core/dates';
 
 const title = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-const when = (value: string) => new Date(value).toLocaleString(shop.locale, { dateStyle: 'medium', timeStyle: 'short' });
+const when = showDateTime;
 
 // Replies fall back to the standard wording if the page settings cannot be read.
 const loadSettings = () => loadPageConfig().catch(() => ({}));

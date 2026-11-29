@@ -4,6 +4,7 @@ import { loadBooks, saveProfile } from '../../data/books';
 import { Status } from '../../ui/Status';
 import { useAction } from '../../ui/use-action';
 import { useLoad } from '../../ui/use-load';
+import { DateInput } from '../../ui/DateInput';
 
 type TextKey = 'regName' | 'tin' | 'branch' | 'atpNo' | 'seriesFrom' | 'seriesTo' | 'atpValid';
 
@@ -17,8 +18,8 @@ export function Tax() {
 
   if (!profile) return <Status message={null} error={error} loading onRetry={reload} />;
   const progress = answered(profile);
-  const input = (key: TextKey, label: string, max: number, type = 'text') => (
-    <label>{label}<input type={type} maxLength={max} value={profile[key]} onChange={(e) => setProfile({ ...profile, [key]: e.target.value.replace(/[<>]/g, '') })} /></label>
+  const input = (key: TextKey, label: string, max: number) => (
+    <label>{label}<input maxLength={max} value={profile[key]} onChange={(e) => setProfile({ ...profile, [key]: e.target.value.replace(/[<>]/g, '') })} /></label>
   );
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -41,7 +42,7 @@ export function Tax() {
           {input('atpNo', 'ATP number', 40)}
           {input('seriesFrom', 'Numbers from', 20)}
           {input('seriesTo', 'Numbers to', 20)}
-          {input('atpValid', 'Valid until', 10, 'date')}
+          <label>Valid until<DateInput value={profile.atpValid} onChange={(day) => setProfile({ ...profile, atpValid: day })} /></label>
         </div>
       </fieldset>
       {QUESTIONS.map((q) => (

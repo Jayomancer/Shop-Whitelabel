@@ -11,8 +11,10 @@ import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { Customize } from './money/Customize';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
-const day = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(shop.locale);
+const day = showDate;
 
 type Open =
   | { kind: 'movement'; type: 'in' | 'out'; old?: Movement }
@@ -33,7 +35,7 @@ function Choice({ label, name, options, value }: { label: string; name: string; 
 const AmountField = ({ value, label = 'Amount', min = '0.01' }: { value?: number; label?: string; min?: string }) => (
   <label>{label}<input name="amount" type="number" required min={min} step="0.01" inputMode="decimal" defaultValue={value} /></label>
 );
-const DateField = ({ value }: { value?: string }) => <label>Date<input name="date" type="date" required defaultValue={value ?? today()} /></label>;
+const DateField = ({ value }: { value?: string }) => <label>Date<DateInput name="date" required defaultValue={value ?? today()} /></label>;
 const Note = ({ value }: { value?: string }) => <label>Note (optional)<input name="note" maxLength={300} defaultValue={value} /></label>;
 
 export function Money() {

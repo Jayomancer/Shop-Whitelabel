@@ -5,6 +5,7 @@ import { today, type Invoice } from '../core/sales';
 import type { ReceiptInfo } from '../data/settings';
 import { downloadFile } from './download';
 import { amount } from './money';
+import { showDate } from '../core/dates';
 
 const SCALE = 2;
 const LOGO = 96;
@@ -29,7 +30,7 @@ export async function saveInvoiceFile(invoice: Invoice, info: ReceiptInfo | null
     invoice,
     info,
     shopName: shop.name,
-    date: new Date(invoice.date).toLocaleDateString(shop.locale),
+    date: showDate(invoice.date),
     amount,
     top: logo ? LOGO : 0,
     measure: (text, size, bold) => {

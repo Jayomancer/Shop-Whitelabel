@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { addToCart, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
+import { addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
 import { errorText, matches } from '../core/format';
 import type { Item } from '../core/items';
 import { cartTotals, groupInvoices, today, toPayload, toStoredDate, type Invoice, type Line, type SaleStatus } from '../core/sales';
@@ -15,10 +15,13 @@ import { useApp } from '../ui/app-context';
 import { readDevice, writeDevice } from '../ui/device';
 import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { ItemPicker } from './pos/ItemPicker';
+import { DateInput } from '../ui/DateInput';
 
 export const CART_KEY = 'pos-cart';
 /** How many items the sales screen can list at once. */
 const PAGE_SIZES = [12, 24, 48, 96];
+/** How long the Undo message stays after removing a line. */
+const UNDO_MS = 5000;
 
 /** The cart survives switching tabs or refreshing, until the sale is saved or the user signs out. */
 function savedCart(): Line[] {
@@ -59,7 +62,7 @@ export function Pos() {
 
   useEffect(() => {
     if (!removed) return;
-    const timer = window.setTimeout(() => setRemoved(null), 8000);
+    const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
     return () => window.clearTimeout(timer);
   }, [removed]);
   const donePrinting = useCallback(() => setReceipt(null), []);
@@ -132,13 +135,76 @@ export function Pos() {
   }
 
   const split = flags.consignment && role !== 'cashier' ? consignSplit(cart) : null;
+  const showCost = flags.poscost && role !== 'cashier';
+  const earned = cartProfit(cart);
 
   return (
     <>
-      <Banner title="Point of sale">Search or scan an item, then save the sale.</Banner>
-      {loadError && <p className="error" role="alert">{loadError} <button onClick={() => void reload()}>Try again</button></p>}
       <div className="pos">
+        <form id="cart" className="card" onSubmit={submit}>
+          <div className="cart-top">
+            <h2>Cart{cart.length > 0 && ` (${cart.length})`}</h2>
+            <label>Customer name<input list="customers" required value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
+            <datalist id="customers">{data?.customers.map((c) => <option key={c} value={c} />)}</datalist>
+            <div className="fields">
+              <label>
+                Payment
+                <select value={status} onChange={(e) => setStatus(e.target.value as SaleStatus)}>
+                  <option value="Reserved">Reserved (not paid)</option>
+                  <option value="Paid">Paid</option>
+                </select>
+              </label>
+              <label>Date<DateInput required value={date} onChange={setDate} /></label>
+            </div>
+          </div>
+          <div className="cart-body">
+            {saved && (
+              <p className="success" role="status">
+                Sale saved as {saved}. <button type="button" onClick={() => void print(saved)}>Print receipt</button>
+              </p>
+            )}
+            {last && saved && <InvoiceFiles invoice={last} />}
+            {!cart.length && <p className="muted">Select an item to start a sale.</p>}
+            <ul className="cart-lines">
+              {cart.map((line, index) => (
+                <LineEditor key={line.sku} line={line} showCost={showCost} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => { setRemoved({ line, index }); setCart(cart.filter((_, i) => i !== index)); }} />
+              ))}
+            </ul>
+            {split && (
+              <div className="hint warn">
+                <strong>Consigned items</strong>
+                <dl>
+                  <dt>Sold for</dt><dd>{amount(split.total)}</dd>
+                  <dt>Consignors get ({split.owedPercent}%)</dt><dd>{amount(split.owed)}</dd>
+                  <dt>Shop keeps</dt><dd>{amount(split.cut)}</dd>
+                </dl>
+              </div>
+            )}
+            <label>Notes<textarea rows={1} value={comments} onChange={(e) => setComments(e.target.value)} /></label>
+          </div>
+          <div className="cart-foot">
+            <dl>
+              {totals.discount > 0 && (
+                <>
+                  <dt>Subtotal</dt><dd>{amount(totals.subtotal)}</dd>
+                  <dt>Discount</dt><dd>−{amount(totals.discount)}</dd>
+                </>
+              )}
+              <dt className="total">Total</dt><dd className="total">{amount(totals.total)}</dd>
+              {showCost && (
+                <>
+                  <dt>{cart.some((l) => l.isConsigned) ? 'Cost and consignor shares' : 'Cost'}</dt><dd>{amount(earned.cost)}</dd>
+                  <dt>Profit (total − cost)</dt><dd className={earned.profit < 0 ? 'error' : undefined}>{amount(earned.profit)}</dd>
+                </>
+              )}
+            </dl>
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="accent" disabled={busy || !cart.length || !data}>{busy ? 'Saving…' : 'Save sale'}</button>
+          </div>
+        </form>
         <section className="stack">
+          <Banner title="Point of sale">Search or scan an item, then save the sale.</Banner>
+          {loadError && <p className="error" role="alert">{loadError} <button onClick={() => void reload()}>Try again</button></p>}
           <form className="filters" onSubmit={search}>
             <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
             <button>Add</button>
@@ -157,6 +223,8 @@ export function Pos() {
                   <strong>{item.name}</strong>
                   <span className="price">{amount(item.price)}</span>
                   <small className="muted">{item.stock} in stock</small>
+                  {showCost && !item.isConsigned && <small className="muted">Cost {amount(item.costPrice)}, profit {amount(item.price - item.costPrice)}</small>}
+                  {showCost && item.isConsigned && <small className="muted">Consigned</small>}
                 </button>
               </li>
             ))}
@@ -167,66 +235,20 @@ export function Pos() {
               {found.length > shown.length && <button type="button" onClick={() => setLimit(limit + size)}>Show more</button>}
             </div>
           )}
+          {cart.length > 0 && (
+            <button type="button" className="primary cart-jump" onClick={() => document.getElementById('cart')?.scrollIntoView()}>
+              View cart ({cart.length}), {amount(totals.total)}
+            </button>
+          )}
         </section>
-        <form id="cart" className="card" onSubmit={submit}>
-          <h2>Cart</h2>
-          {saved && (
-            <p className="success" role="status">
-              Sale saved as {saved}. <button type="button" onClick={() => void print(saved)}>Print receipt</button>
-            </p>
-          )}
-          {last && saved && <InvoiceFiles invoice={last} />}
-          {removed && (
-            <p className="row" role="status">
-              <span>Removed {removed.line.name}</span>
-              <button type="button" onClick={() => { setCart(restoreLine(cart, removed.line, removed.index)); setRemoved(null); }}>Undo</button>
-            </p>
-          )}
-          {!cart.length && <p className="muted">Select an item to start a sale.</p>}
-          <ul className="cart-lines">
-            {cart.map((line, index) => (
-              <LineEditor key={line.sku} line={line} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => { setRemoved({ line, index }); setCart(cart.filter((_, i) => i !== index)); }} />
-            ))}
-          </ul>
-          <label>Customer name<input list="customers" required value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
-          <datalist id="customers">{data?.customers.map((c) => <option key={c} value={c} />)}</datalist>
-          <div className="fields">
-            <label>
-              Payment
-              <select value={status} onChange={(e) => setStatus(e.target.value as SaleStatus)}>
-                <option value="Reserved">Reserved (not paid)</option>
-                <option value="Paid">Paid</option>
-              </select>
-            </label>
-            <label>Date<input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          </div>
-          <label>Notes<textarea rows={1} value={comments} onChange={(e) => setComments(e.target.value)} /></label>
-          <dl>
-            <dt>Subtotal</dt><dd>{amount(totals.subtotal)}</dd>
-            <dt>Discount</dt><dd>{amount(totals.discount)}</dd>
-            <dt className="total">Total</dt><dd className="total">{amount(totals.total)}</dd>
-            <dt>Estimated margin</dt><dd>{amount(totals.margin)}</dd>
-          </dl>
-          {split && (
-            <div className="hint warn">
-              <strong>Consigned items</strong>
-              <dl>
-                <dt>Sold for</dt><dd>{amount(split.total)}</dd>
-                <dt>Consignors get ({split.owedPercent}%)</dt><dd>{amount(split.owed)}</dd>
-                <dt>Shop keeps</dt><dd>{amount(split.cut)}</dd>
-              </dl>
-            </div>
-          )}
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="accent" disabled={busy || !cart.length || !data}>{busy ? 'Saving…' : 'Save sale'}</button>
-        </form>
       </div>
-      {cart.length > 0 && (
-        <button type="button" className="primary cart-jump" onClick={() => document.getElementById('cart')?.scrollIntoView()}>
-          View cart ({cart.length}), {amount(totals.total)}
-        </button>
+      {removed && (
+        <div className="toast undo" role="status">
+          <span>Removed {removed.line.name}</span>
+          <button type="button" className="primary" onClick={() => { setCart(restoreLine(cart, removed.line, removed.index)); setRemoved(null); }}>Undo</button>
+        </div>
       )}
-      {picking && <ItemPicker items={items} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} />}
+      {picking && <ItemPicker items={items} showCost={showCost} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} />}
       {receipt && <Print onDone={donePrinting}><Receipt {...receipt} /></Print>}
     </>
   );

@@ -10,6 +10,8 @@ import { amount } from '../ui/money';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 async function load() {
   const [books, sales] = await Promise.all([loadBooks(), listSales()]);
@@ -112,7 +114,7 @@ export function Books() {
             <option value="year">Year</option>
           </select>
         )}
-        <label>{tab === 'totals' ? 'Any day in the year' : 'Any day in the period'}<input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
+        <label>{tab === 'totals' ? 'Any day in the year' : 'Any day in the period'}<DateInput value={day} onChange={(next) => next && setDay(next)} /></label>
         {tab === 'book' && <button className="primary" disabled={!list.length} onClick={download}>Download sales book</button>}
         {totals && <button className="primary" disabled={!totals.year.count} onClick={() => downloadCsv(`gross-sales-${year}`, totalRows(profile, totals, year))}>Download summary</button>}
       </div>
@@ -128,7 +130,7 @@ export function Books() {
                 <li className="card invoice" key={t.ref}>
                   <div>
                     <strong>{t.customer}</strong>
-                    <small className="muted">{t.ref}, {t.day}</small>
+                    <small className="muted">{t.ref}, {showDate(t.day)}</small>
                     <small>{t.items}</small>
                   </div>
                   {isDuplicate(numbers, t.ref, saved) && <span className="tag ready">Used twice?</span>}
@@ -150,7 +152,7 @@ export function Books() {
             {days.map((d) => (
               <li className="card invoice" key={d.day}>
                 <div>
-                  <strong>{d.day}</strong>
+                  <strong>{showDate(d.day)}</strong>
                   <small className="muted">{d.count} {d.count === 1 ? 'sale' : 'sales'}, {d.smallCount} under ₱{SMALL_SALE} ({amount(d.smallTotal)})</small>
                 </div>
                 <span className="price">{amount(d.gross)}</span>

@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import shop from '@shop';
 import { dayKey } from '../core/finance';
 import type { Item } from '../core/items';
 import { batchPayload, batchProblem, FACEBOOK_URL, isBlankRow, liveRow, liveSettings, type LiveRow, type LiveSettings } from '../core/live';
@@ -14,6 +13,8 @@ import { Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { BundleDialog } from './BundleDialog';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 const BATCH_KEY = 'live-batch';
 
@@ -99,7 +100,7 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
   return (
     <>
     <form className="stack" onSubmit={submit}>
-      <label>Live date<input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <label>Live date<DateInput required value={date} onChange={setDate} /></label>
       <datalist id="live-items">{inStock.map((i) => <option key={i.sku} value={label(i)} />)}</datalist>
       <datalist id="live-customers">{customers.map((c) => <option key={c} value={c} />)}</datalist>
       <ol className="stack plain">
@@ -168,7 +169,7 @@ function LiveSales({ sales }: { sales: Awaited<ReturnType<typeof listSales>> }) 
               <strong>{inv.customerName}</strong>
               <span><span className="tag">{inv.status}</span> <span className="price">{amount(inv.total)}</span></span>
             </div>
-            <small className="muted">{inv.invoiceNo}, {new Date(inv.date).toLocaleDateString(shop.locale)}</small>
+            <small className="muted">{inv.invoiceNo}, {showDate(inv.date)}</small>
             <ul>
               {inv.rows.map((r) => (
                 <li key={r.id}>

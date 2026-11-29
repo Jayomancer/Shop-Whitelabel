@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import shop from '@shop';
 import { errorText } from '../core/format';
 import { TRACK_STEPS, trackStep } from '../core/store';
 import { cancelOwnOrder, editOwnOrder, lookupOrder, trackOrder, type Changeable, type Tracked } from '../data/store';
 import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
+import { showDateTime } from '../core/dates';
 
 export function TrackDialog({ changes, words: w, onClose }: { changes: boolean; words: Words; onClose: () => void }) {
   const [orderNo, setOrderNo] = useState('');
@@ -77,7 +77,7 @@ export function TrackDialog({ changes, words: w, onClose }: { changes: boolean; 
           <div className="stack">
             <p>
               <strong>{order.order_no}</strong><br />
-              <span className="muted">{new Date(order.created_at).toLocaleString(shop.locale)}</span>
+              <span className="muted">{showDateTime(order.created_at)}</span>
             </p>
             {cancelled ? (
               <p className="error">This order was cancelled.</p>

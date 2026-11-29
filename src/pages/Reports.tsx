@@ -18,6 +18,8 @@ import { Chart } from './reports/Chart';
 import { PrintReport } from './reports/PrintReport';
 import { reportSheets } from './reports/sheets';
 import { Table } from './reports/Table';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 async function load() {
   const [sales, expenses, consignment, items] = await Promise.all([listSales(), listExpenses(), loadConsignment(), listItems()]);
@@ -28,9 +30,8 @@ const TABS = [['items', 'Items'], ['categories', 'Categories'], ['customers', 'C
 type Tab = (typeof TABS)[number][0];
 const METRICS = { revenue: 'By revenue', units: 'By units', profit: 'By profit' } as const;
 
-const date = (day: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString(shop.locale, options);
-const bucketLabel = (key: string) => (key.length === 7 ? date(`${key}-01`, { month: 'short', year: 'numeric' }) : date(key, { month: 'short', day: 'numeric' }));
+/** Months read as "Nov 2026", single days as mm/dd. */
+const bucketLabel = (key: string) => (key.length === 7 ? new Date(`${key}-01T12:00:00`).toLocaleDateString(shop.locale, { month: 'short', year: 'numeric' }) : showDate(key).slice(0, 5));
 const share = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '');
 
 function compare(now: number, before: number | undefined): string | undefined {
@@ -67,7 +68,7 @@ export function Reports() {
   const donePrinting = useCallback(() => setPrinting(false), []);
 
   const dates = reportRange(period, today(), custom);
-  const periodName = period === 'all' ? 'All time' : `${date(dates.range.from)} to ${date(dates.range.to)}`;
+  const periodName = period === 'all' ? 'All time' : `${showDate(dates.range.from)} to ${showDate(dates.range.to)}`;
   const view = data && {
     title: periodName,
     report: salesReport(data.invoices, data.expenses, data.items, dates.range, data.consignment),
@@ -109,8 +110,8 @@ export function Reports() {
         </select>
         {period === 'custom' && (
           <>
-            <input type="date" aria-label="From" value={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} />
-            <input type="date" aria-label="To" value={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} />
+            <DateInput aria-label="From" value={custom.from} onChange={(day) => day && setCustom({ ...custom, from: day })} />
+            <DateInput aria-label="To" value={custom.to} onChange={(day) => day && setCustom({ ...custom, to: day })} />
           </>
         )}
         {period !== 'all' && (

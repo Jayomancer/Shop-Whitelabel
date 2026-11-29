@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import shop from '@shop';
 import { salesRows } from '../core/exports';
 import { dayKey } from '../core/finance';
 import { errorText, matches } from '../core/format';
@@ -15,6 +14,8 @@ import { Receipt } from '../ui/Receipt';
 import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
 import { useLoad } from '../ui/use-load';
 import { InvoiceDialog } from './InvoiceDialog';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 async function loadSales() {
   const [rows, items] = await Promise.all([listSales(), listItems()]);
@@ -67,8 +68,8 @@ export function Sales() {
           <option value="unpaid">Not yet paid</option>
           {SALE_STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label>From<DateInput value={from} onChange={setFrom} /></label>
+        <label>To<DateInput value={to} onChange={setTo} /></label>
         {flags.exports && <button disabled={!shown.length} onClick={() => downloadCsv('sales', salesRows(shown, role !== 'cashier'))}>Download</button>}
       </div>
       {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
@@ -80,7 +81,7 @@ export function Sales() {
           <li className="card invoice" key={invoice.invoiceNo}>
             <div>
               <strong>{invoice.customerName}</strong>
-              <small className="muted">{invoice.invoiceNo}, {new Date(invoice.date).toLocaleDateString(shop.locale)}</small>
+              <small className="muted">{invoice.invoiceNo}, {showDate(invoice.date)}</small>
               <small>{invoice.rows.map((r) => `${r.quantity} × ${r.itemName}`).join(', ')}</small>
             </div>
             <span className="price">{amount(invoice.total)}</span>

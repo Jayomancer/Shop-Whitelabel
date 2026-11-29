@@ -10,6 +10,7 @@ import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
 import { useLoad } from '../ui/use-load';
 import { OrderDialog } from './OrderDialog';
+import { showDateTime } from '../core/dates';
 
 export function Orders() {
   const { flags } = useApp();
@@ -73,7 +74,7 @@ export function Orders() {
           <li className="card invoice" key={o.id}>
             <div>
               <strong>{o.customerName}</strong>
-              <small className="muted">{o.orderNo}, {new Date(o.createdAt).toLocaleString(shop.locale)}</small>
+              <small className="muted">{o.orderNo}, {showDateTime(o.createdAt)}</small>
               <small>{o.phone}</small>
             </div>
             <span className="price">{amount(o.total)}</span>

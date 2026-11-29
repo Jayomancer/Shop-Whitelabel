@@ -1,11 +1,11 @@
 import { useCallback, useState, type FormEvent } from 'react';
-import shop from '@shop';
 import { errorText } from '../core/format';
 import { fulfillmentMoves, orderActions, orderLabel, refundable, type Fulfillment, type Order, type OrderAction, type OrderItem, type Refund } from '../core/orders';
 import { loadOrderLines, recordRefund, runOrderAction, saveAdminNote, setFulfillment } from '../data/orders';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 import { useLoad } from '../ui/use-load';
+import { showDateTime } from '../core/dates';
 
 export const ACTION_LABELS: Record<OrderAction, string> = {
   confirm: 'Confirm and reserve stock',
@@ -15,7 +15,7 @@ export const ACTION_LABELS: Record<OrderAction, string> = {
   refund: 'Refund',
 };
 
-const when = (value: string | null) => (value ? new Date(value).toLocaleString(shop.locale) : 'Not yet');
+const when = (value: string | null) => (value ? showDateTime(value) : 'Not yet');
 
 /** The packing checklist is kept on this device. */
 function readChecks(id: string): number[] {

@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import shop from '@shop';
 import { errorText } from '../core/format';
 import { emptyHistory, record, step, type History } from '../core/history';
 import { LANDING_TYPES, type Json } from '../core/page';
@@ -11,6 +10,7 @@ import { Store } from '../store/Store';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
 import { useLoad } from '../ui/use-load';
+import { showDateTime } from '../core/dates';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -120,7 +120,7 @@ export function Design() {
           {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
           {draft && !same(config, draft.config) && (
             <p className="card">
-              A draft saved {new Date(draft.createdAt).toLocaleString(shop.locale)} is waiting.
+              A draft saved {showDateTime(draft.createdAt)} is waiting.
               <span className="row">
                 <button onClick={() => { setSavedDraft(draft.config); edit(draft.config, 'Draft opened. Publish when ready.'); }}>Open draft</button>
                 <button className="danger" onClick={() => window.confirm('Delete the saved draft?') && void run(async () => { await discardDraft(); setSavedDraft(null); return 'Draft deleted.'; })}>Delete draft</button>
@@ -159,7 +159,7 @@ export function Design() {
                     {!data?.versions.some((v) => v.kind === 'history') && <p className="muted">Versions appear here after you publish.</p>}
                     {data?.versions.filter((v) => v.kind === 'history').map((v) => (
                       <div className="row" key={v.id}>
-                        <span>{new Date(v.createdAt).toLocaleString(shop.locale)} <small className="muted">{v.createdBy}</small></span>
+                        <span>{showDateTime(v.createdAt)} <small className="muted">{v.createdBy}</small></span>
                         <button onClick={() => edit(v.config, 'Earlier version opened. Publish to make it live.')}>Open</button>
                       </div>
                     ))}

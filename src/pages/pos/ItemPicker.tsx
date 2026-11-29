@@ -5,7 +5,7 @@ import { Dialog } from '../../ui/Dialog';
 import { amount } from '../../ui/money';
 
 /** The whole item list, for finding something to add to a sale. */
-export function ItemPicker({ items, onPick, onClose }: { items: Item[]; onPick: (item: Item) => void; onClose: () => void }) {
+export function ItemPicker({ items, showCost, onPick, onClose }: { items: Item[]; showCost: boolean; onPick: (item: Item) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [stock, setStock] = useState('in');
@@ -45,6 +45,7 @@ export function ItemPicker({ items, onPick, onClose }: { items: Item[]; onPick: 
                 <span>
                   <span className="price">{amount(item.price)}</span>
                   <small className="muted">{item.stock > 0 ? `${item.stock} in stock` : 'Sold out'}</small>
+                  {showCost && !item.isConsigned && <small className="muted">Cost {amount(item.costPrice)}</small>}
                 </span>
               </button>
             </li>

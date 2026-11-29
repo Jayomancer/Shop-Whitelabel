@@ -27,6 +27,7 @@ export const FEATURES = {
   live: { label: 'Live selling', step: 4, ready: true },
   money: { label: 'Money tracker', step: 4, ready: true },
   itempicker: { label: 'Item list pop-up in point of sale', step: 4, ready: true },
+  poscost: { label: 'Cost and profit in point of sale (not shown to cashiers)', step: 4, ready: true },
   darkmode: { label: 'Dark mode', step: 4, ready: true },
   menuorder: { label: 'Arrange menu', step: 4, ready: true },
   bottombar: { label: 'Bottom menu bar on phones', step: 4, ready: true },

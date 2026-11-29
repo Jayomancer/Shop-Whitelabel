@@ -13,6 +13,8 @@ import { Print } from '../ui/Print';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 async function load() {
   const [sales, consignment] = await Promise.all([listSales(), loadConsignment()]);
@@ -21,7 +23,7 @@ async function load() {
   return { rows, consignors, consignment };
 }
 
-const day = (value: string) => new Date(value).toLocaleDateString(shop.locale);
+const day = showDate;
 const SHOW = { unpaid: 'Not yet remitted', remitted: 'Remitted', all: 'All' } as const;
 
 export function Consignment() {
@@ -84,8 +86,8 @@ export function Consignment() {
                 {data.consignors.map((c) => <option key={c}>{c}</option>)}
               </select>
             </label>
-            <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label>From<DateInput value={from} onChange={setFrom} /></label>
+            <label>To<DateInput value={to} onChange={setTo} /></label>
           </div>
           <div className="grid">
             <Stat label="To remit now" value={amount(totals.toRemit)} note="Paid sales, not yet remitted" />

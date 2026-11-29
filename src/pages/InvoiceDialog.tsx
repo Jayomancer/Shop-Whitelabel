@@ -8,6 +8,7 @@ import { Dialog } from '../ui/Dialog';
 import { LineEditor } from '../ui/LineEditor';
 import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { amount } from '../ui/money';
+import { DateInput } from '../ui/DateInput';
 
 interface Props {
   invoice: Invoice;
@@ -102,7 +103,7 @@ export function InvoiceDialog({ invoice, items, onClose, onSaved, onPrint }: Pro
       <form className="stack" onSubmit={submit}>
         <div className="fields">
           <label>Customer name<input required value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
-          <label>Date<input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <label>Date<DateInput required value={date} onChange={setDate} /></label>
         </div>
         <ul>
           {entries.map((entry) => {

@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import shop from '@shop';
 import { salesTrend } from '../../core/dashboard';
 import { today } from '../../core/sales';
 import type { Invoice } from '../../core/sales';
 import { readDevice, writeDevice } from '../../ui/device';
 import { amount } from '../../ui/money';
+import { showDate } from '../../core/dates';
 
-const label = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(shop.locale, { month: 'short', day: 'numeric' });
+/** Just mm/dd, so the bars have room. */
+const label = (day: string) => showDate(day).slice(0, 5);
 
 export function Trend({ invoices }: { invoices: Invoice[] }) {
   const [days, setDays] = useState<number>(() => (readDevice<number>('trendDays', 7) === 30 ? 30 : 7));

@@ -15,6 +15,7 @@ import { amount } from '../ui/money';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { showDate } from '../core/dates';
 
 async function load() {
   const [referrals, items, sales, config] = await Promise.all([loadReferrals(), listItems(), listSales(), loadPageConfig().catch(() => ({}))]);
@@ -244,7 +245,7 @@ function Details({ link, stats, data, busy, message, act, onClose }: {
   const names = new Map(data.inventory.map((i) => [i.sku, i.name]));
   const conversions = data.conversions.filter((c) => c.linkId === link.id);
   const payouts = data.payouts.filter((p) => p.linkId === link.id);
-  const date = (value: string) => new Date(value).toLocaleDateString(shop.locale);
+  const date = showDate;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

@@ -16,6 +16,8 @@ import { Stat, Status } from '../ui/Status';
 import { useLoad } from '../ui/use-load';
 import { Attention } from './dashboard/Attention';
 import { Trend } from './dashboard/Trend';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 const SECTIONS = [
   ['actions', 'Quick actions'],
@@ -26,7 +28,7 @@ const SECTIONS = [
 type Section = (typeof SECTIONS)[number][0];
 
 const greeting = (hour = new Date().getHours()) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
-const showDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(shop.locale, { month: 'short', day: 'numeric', year: 'numeric' });
+const showDay = showDate;
 const count = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 export function Home() {
@@ -65,7 +67,7 @@ export function Home() {
   const range = period === 'custom' ? custom : periodRange(period, today());
   const name = PERIODS.find(([p]) => p === period)![1];
   const banner = (
-    <Banner title={`${greeting()}!`}>{new Date().toLocaleDateString(shop.locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</Banner>
+    <Banner title={`${greeting()}!`}>{`${new Date().toLocaleDateString(shop.locale, { weekday: 'long' })}, ${showDate(new Date())}`}</Banner>
   );
   const actions = (
     <div className="filters">
@@ -102,8 +104,8 @@ export function Home() {
             </select>
             {period === 'custom' && (
               <>
-                <input type="date" aria-label="From" value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom({ from: e.target.value, to: e.target.value > custom.to ? e.target.value : custom.to })} />
-                <input type="date" aria-label="To" value={custom.to} min={custom.from} onChange={(e) => e.target.value && setCustom({ from: e.target.value < custom.from ? e.target.value : custom.from, to: e.target.value })} />
+                <DateInput aria-label="From" value={custom.from} max={custom.to} onChange={(day) => day && setCustom({ from: day, to: day > custom.to ? day : custom.to })} />
+                <DateInput aria-label="To" value={custom.to} min={custom.from} onChange={(day) => day && setCustom({ from: day < custom.from ? day : custom.from, to: day })} />
               </>
             )}
             {period !== 'custom' && period !== usual && (

@@ -3,6 +3,7 @@ import { tidyDisclaimer } from '../core/payment';
 import type { Invoice } from '../core/sales';
 import type { ReceiptInfo } from '../data/settings';
 import { amount } from './money';
+import { showDate } from '../core/dates';
 
 const joined = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join(' • ');
 
@@ -18,7 +19,7 @@ export function Receipt({ invoice, info }: { invoice: Invoice; info?: ReceiptInf
       {business && <p>{business}</p>}
       <p>
         Invoice {invoice.invoiceNo}<br />
-        {new Date(invoice.date).toLocaleDateString(shop.locale)}<br />
+        {showDate(invoice.date)}<br />
         Customer: {invoice.customerName}<br />
         {customer && <>{customer}<br /></>}
         Status: {invoice.status}

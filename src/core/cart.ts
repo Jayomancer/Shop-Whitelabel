@@ -71,3 +71,16 @@ export function restoreLine(cart: Line[], line: Line, index: number): Line[] {
   if (cart.some((l) => l.sku === line.sku)) return cart;
   return [...cart.slice(0, index), line, ...cart.slice(index)];
 }
+
+/** What a line costs the shop (for a consigned item, the consignor's share) and what is left over. */
+export function lineProfit(line: Line) {
+  const quantity = line.quantity || 0;
+  const sold = priceLine({ ...line, quantity }).total;
+  const cost = line.isConsigned ? consignSplit([line])?.owed ?? 0 : money(line.unitCost * quantity);
+  return { cost, profit: money(sold - cost) };
+}
+
+export function cartProfit(cart: Line[]) {
+  const lines = cart.map(lineProfit);
+  return { cost: money(lines.reduce((sum, l) => sum + l.cost, 0)), profit: money(lines.reduce((sum, l) => sum + l.profit, 0)) };
+}

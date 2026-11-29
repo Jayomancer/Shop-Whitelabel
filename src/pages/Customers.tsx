@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import shop from '@shop';
 import { CUSTOMER_FILTERS, customerMatches, customerOverview, dialNumber, statsFor, type CustomerFilter } from '../core/expenses-view';
 import { customerRows } from '../core/exports';
 import { customerKey, customerStats, type Customer } from '../core/finance';
@@ -15,6 +14,7 @@ import { amount } from '../ui/money';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { showDate } from '../core/dates';
 
 async function load() {
   const [customers, rows] = await Promise.all([listCustomers(), listSales()]);
@@ -24,7 +24,6 @@ async function load() {
 
 const EMPTY: Customer = { name: '', phone: '', email: '', address: '', notes: '' };
 const SORTS = { name: 'Name', paid: 'Highest spending', unpaid: 'Highest unpaid', orders: 'Most orders', last: 'Latest purchase' } as const;
-const day = (value: string) => new Date(value).toLocaleDateString(shop.locale);
 
 export function Customers() {
   const { flags } = useApp();
@@ -100,7 +99,7 @@ export function Customers() {
                   {c.email}
                   {!c.phone && !c.email && 'No contact details'}
                 </small>
-                <small>{s.orders} {s.orders === 1 ? 'order' : 'orders'}{s.last && `, last on ${day(s.last)}`}</small>
+                <small>{s.orders} {s.orders === 1 ? 'order' : 'orders'}{s.last && `, last on ${showDate(s.last)}`}</small>
               </div>
               {s.unpaid > 0 && <span className="tag ready">{amount(s.unpaid)} unpaid</span>}
               <span className="price">{amount(s.paid)}</span>
@@ -133,7 +132,7 @@ export function Customers() {
               <ul className="stack">
                 {history.map((i) => (
                   <li className="entry row" key={i.invoiceNo}>
-                    <span>{i.invoiceNo}, {day(i.date)} <small className="muted">{i.rows.map((r) => `${r.quantity} × ${r.itemName}`).join(', ')}</small></span>
+                    <span>{i.invoiceNo}, {showDate(i.date)} <small className="muted">{i.rows.map((r) => `${r.quantity} × ${r.itemName}`).join(', ')}</small></span>
                     <span><span className="tag">{i.status}</span> {amount(i.total)}</span>
                   </li>
                 ))}

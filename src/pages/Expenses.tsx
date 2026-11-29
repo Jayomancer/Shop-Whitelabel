@@ -17,6 +17,8 @@ import { ManyExpenses } from './ManyExpenses';
 import { ProfitCards } from './expenses/ProfitCards';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { DateInput } from '../ui/DateInput';
+import { showDate } from '../core/dates';
 
 interface Draft {
   id: number | null;
@@ -149,7 +151,7 @@ export function Expenses() {
           <li className="card invoice" key={e.id}>
             <div>
               <strong>{e.description || e.category}</strong>
-              <small className="muted">{new Date(`${dayKey(e.date)}T00:00:00`).toLocaleDateString(shop.locale)}, {e.category}, {e.paymentMethod}{e.autoApply && ', repeats monthly'}</small>
+              <small className="muted">{showDate(dayKey(e.date))}, {e.category}, {e.paymentMethod}{e.autoApply && ', repeats monthly'}</small>
             </div>
             <span className="price">{amount(Number(e.amount))}</span>
             <button onClick={() => start(e)}>Edit</button>
@@ -188,7 +190,7 @@ export function Expenses() {
             <label>What was it for?<input required maxLength={300} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></label>
             <div className="fields">
               <label>Amount<input type="number" required min="0.01" step="0.01" inputMode="decimal" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
-              <label>Date<input type="date" required value={draft.day} onChange={(e) => set({ day: e.target.value })} /></label>
+              <label>Date<DateInput required value={draft.day} onChange={(day) => set({ day })} /></label>
             </div>
             <label>
               Category
