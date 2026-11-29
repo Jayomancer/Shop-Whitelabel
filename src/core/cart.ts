@@ -1,5 +1,5 @@
 import type { Item } from './items';
-import type { Line } from './sales';
+import { money, priceLine, type Line } from './sales';
 
 export function lineFor(item: Item): Line {
   return {
@@ -46,4 +46,28 @@ export function linesProblem(lines: Line[], items: Item[], held: Record<string, 
 export function findByCode(items: Item[], code: string): Item | undefined {
   const wanted = code.trim().toLowerCase();
   return items.find((i) => i.sku.toLowerCase() === wanted);
+}
+
+/** How the consigned part of a cart is split. Null when nothing in it is consigned. */
+export function consignSplit(cart: Line[]) {
+  let total = 0;
+  let owed = 0;
+  for (const line of cart) {
+    if (!line.isConsigned) continue;
+    const quantity = line.quantity || 0;
+    const price = priceLine({ ...line, quantity }).total;
+    total += price;
+    // An item with a share uses it; otherwise the consignor is owed the saved capital.
+    owed += line.consignorPercent === null || line.consignorPercent === undefined
+      ? Math.min(price, line.unitCost * quantity)
+      : (price * Math.min(100, Math.max(0, line.consignorPercent))) / 100;
+  }
+  if (total <= 0) return null;
+  return { total: money(total), owed: money(owed), cut: money(total - owed), owedPercent: Math.round((owed / total) * 1000) / 10 };
+}
+
+/** Puts a removed line back where it was, unless the item was added again meanwhile. */
+export function restoreLine(cart: Line[], line: Line, index: number): Line[] {
+  if (cart.some((l) => l.sku === line.sku)) return cart;
+  return [...cart.slice(0, index), line, ...cart.slice(index)];
 }

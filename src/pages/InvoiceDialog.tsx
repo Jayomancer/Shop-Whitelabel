@@ -6,6 +6,7 @@ import { editPayload, isOpen, toLine, toStoredDate, type Invoice, type Line } fr
 import { deleteSale, editSale } from '../data/api';
 import { Dialog } from '../ui/Dialog';
 import { LineEditor } from '../ui/LineEditor';
+import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { amount } from '../ui/money';
 
 interface Props {
@@ -91,6 +92,7 @@ export function InvoiceDialog({ invoice, items, onClose, onSaved, onPrint }: Pro
         {invoice.comments && <p className="muted">{invoice.comments}</p>}
         <p className="muted">Paid and voided invoices cannot be edited.</p>
         <button onClick={onPrint}>Print receipt</button>
+        <InvoiceFiles invoice={invoice} />
       </Dialog>
     );
   }
@@ -135,6 +137,8 @@ export function InvoiceDialog({ invoice, items, onClose, onSaved, onPrint }: Pro
           <button type="button" className="danger" disabled={busy} onClick={remove}>Delete invoice</button>
         </div>
       </form>
+      <p className="muted">Downloads show the saved invoice.</p>
+      <InvoiceFiles invoice={invoice} />
     </Dialog>
   );
 }

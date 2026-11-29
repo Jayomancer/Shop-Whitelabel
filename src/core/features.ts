@@ -1,5 +1,6 @@
 /**
- * Every feature of the app. Switches are stored in the app_feature_flags table; no row means "on".
+ * Every feature of the app. Switches are stored in the app_feature_flags table; no row means "on",
+ * except for features marked `off` (new trial screens), which start switched off.
  * `ready` is true once the screen exists in this TypeScript version.
  */
 export const FEATURES = {
@@ -25,14 +26,16 @@ export const FEATURES = {
   trade: { label: 'Trade offers', step: 4, ready: true },
   live: { label: 'Live selling', step: 4, ready: true },
   money: { label: 'Money tracker', step: 4, ready: true },
-} satisfies Record<string, { label: string; step: 2 | 3 | 4; ready: boolean }>;
+  itempicker: { label: 'Item list pop-up in point of sale', step: 4, ready: true },
+  invoicefiles: { label: 'Invoice image and PDF download', step: 4, ready: true },
+} satisfies Record<string, { label: string; step: 2 | 3 | 4; ready: boolean; off?: boolean }>;
 
 export type FeatureKey = keyof typeof FEATURES;
 export type Flags = Record<FeatureKey, boolean>;
 export const FEATURE_KEYS = Object.keys(FEATURES) as FeatureKey[];
 
 export function resolveFlags(rows: { key: string; enabled: boolean }[]): Flags {
-  const flags = Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])) as Flags;
+  const flags = Object.fromEntries(FEATURE_KEYS.map((k) => [k, !(FEATURES[k] as { off?: boolean }).off])) as Flags;
   for (const row of rows) if (Object.hasOwn(FEATURES, row.key)) flags[row.key as FeatureKey] = row.enabled;
   return flags;
 }

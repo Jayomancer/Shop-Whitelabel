@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { addToCart, findByCode, linesProblem } from '../core/cart';
+import { addToCart, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
 import { errorText, matches } from '../core/format';
 import type { Item } from '../core/items';
 import { cartTotals, groupInvoices, today, toPayload, toStoredDate, type Invoice, type Line, type SaleStatus } from '../core/sales';
@@ -11,6 +11,9 @@ import { Print } from '../ui/Print';
 import { Receipt } from '../ui/Receipt';
 import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
 import { useLoad } from '../ui/use-load';
+import { useApp } from '../ui/app-context';
+import { InvoiceFiles } from '../ui/InvoiceFiles';
+import { ItemPicker } from './pos/ItemPicker';
 
 export const CART_KEY = 'pos-cart';
 
@@ -41,6 +44,16 @@ export function Pos() {
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
+  const { flags, role } = useApp();
+  const [picking, setPicking] = useState(false);
+  const [removed, setRemoved] = useState<{ line: Line; index: number } | null>(null);
+  const [last, setLast] = useState<Invoice | null>(null);
+
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => setRemoved(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   useEffect(() => {
@@ -85,10 +98,14 @@ export function Pos() {
       if (problem) throw new Error(problem);
       const invoiceNo = await recordSale({ customer, status, comments, date: toStoredDate(date), lines: cart.map((l) => toPayload(l)) });
       setCart([]);
+      setRemoved(null);
+      setLast(null);
       setCustomer('');
       setComments('');
       setSaved(invoiceNo);
       await reload();
+      // Only needed for the download buttons, so a failure here is not a failed sale.
+      if (flags.invoicefiles) listSales().then((rows) => setLast(groupInvoices(rows).find((i) => i.invoiceNo === invoiceNo) ?? null), () => {});
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -105,6 +122,8 @@ export function Pos() {
     }
   }
 
+  const split = flags.consignment && role !== 'cashier' ? consignSplit(cart) : null;
+
   return (
     <>
       <Banner title="Point of sale">Search or scan an item, then save the sale.</Banner>
@@ -114,6 +133,7 @@ export function Pos() {
           <form className="filters" onSubmit={search}>
             <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
             <button>Add</button>
+            {flags.itempicker && <button type="button" disabled={!data} onClick={() => setPicking(true)}>View all items</button>}
           </form>
           {!data && !loadError && <p className="muted">Loading items…</p>}
           {data && !shown.length && <p className="muted">No items in stock match.</p>}
@@ -137,10 +157,17 @@ export function Pos() {
               Sale saved as {saved}. <button type="button" onClick={() => void print(saved)}>Print receipt</button>
             </p>
           )}
+          {last && saved && <InvoiceFiles invoice={last} />}
+          {removed && (
+            <p className="row" role="status">
+              <span>Removed {removed.line.name}</span>
+              <button type="button" onClick={() => { setCart(restoreLine(cart, removed.line, removed.index)); setRemoved(null); }}>Undo</button>
+            </p>
+          )}
           {!cart.length && <p className="muted">Select an item to start a sale.</p>}
           <ul>
             {cart.map((line, index) => (
-              <LineEditor key={line.sku} line={line} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => setCart(cart.filter((_, i) => i !== index))} />
+              <LineEditor key={line.sku} line={line} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => { setRemoved({ line, index }); setCart(cart.filter((_, i) => i !== index)); }} />
             ))}
           </ul>
           <label>Customer name<input list="customers" required value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
@@ -162,6 +189,16 @@ export function Pos() {
             <dt className="total">Total</dt><dd className="total">{amount(totals.total)}</dd>
             <dt>Estimated margin</dt><dd>{amount(totals.margin)}</dd>
           </dl>
+          {split && (
+            <div className="hint warn">
+              <strong>Consigned items</strong>
+              <dl>
+                <dt>Sold for</dt><dd>{amount(split.total)}</dd>
+                <dt>Consignors get ({split.owedPercent}%)</dt><dd>{amount(split.owed)}</dd>
+                <dt>Shop keeps</dt><dd>{amount(split.cut)}</dd>
+              </dl>
+            </div>
+          )}
           {error && <p className="error" role="alert">{error}</p>}
           <button className="accent" disabled={busy || !cart.length || !data}>{busy ? 'Saving…' : 'Save sale'}</button>
         </form>
@@ -171,6 +208,7 @@ export function Pos() {
           View cart ({cart.length}), {amount(totals.total)}
         </button>
       )}
+      {picking && <ItemPicker items={items} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} />}
       {receipt && <Print onDone={donePrinting}><Receipt {...receipt} /></Print>}
     </>
   );

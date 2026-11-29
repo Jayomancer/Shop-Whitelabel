@@ -280,3 +280,8 @@ table.items .changed { border-color: var(--brand-accent); box-shadow: 0 0 0 2px 
 .report-print section { margin-top: 16px; }
 .report-print table { font-size: var(--fs-caption); }
 .report-print tr { break-inside: avoid; }
+/* Item list pop-up */
+button.pick { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+button.pick img, button.pick .no-photo { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 8px; font-size: var(--fs-caption); }
+button.pick > span:nth-of-type(n) { display: flex; flex-direction: column; min-width: 0; }
+button.pick > span:last-child { margin-left: auto; align-items: flex-end; flex: none; }
