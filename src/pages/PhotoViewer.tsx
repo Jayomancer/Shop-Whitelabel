@@ -17,13 +17,14 @@ export function PhotoViewer({ item, onClose }: { item: Item; onClose: () => void
     try {
       for (const photo of list) {
         const response = await fetch(photo);
-        if (!response.ok) throw new Error('A picture could not be downloaded.');
+        if (!response.ok) throw new Error('A picture could not be downloaded');
         const blob = await response.blob();
         const extension = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
         downloadFile(`${item.sku.replace(/[^A-Za-z0-9_-]/g, '_')}_${item.photos.indexOf(photo) + 1}.${extension}`, blob);
       }
     } catch (e) {
-      setError(errorText(e));
+      // Pictures kept on another website cannot be fetched by the app.
+      setError(`${errorText(e)}. Use Open full size and save it from there.`);
     }
   }
 
@@ -46,6 +47,7 @@ export function PhotoViewer({ item, onClose }: { item: Item; onClose: () => void
         )}
         <div className="filters">
           <button onClick={() => void download([url])}>Download this picture</button>
+          <a className="button" href={url} target="_blank" rel="noopener noreferrer">Open full size</a>
           {total > 1 && <button onClick={() => void download(item.photos)}>Download all {total}</button>}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
