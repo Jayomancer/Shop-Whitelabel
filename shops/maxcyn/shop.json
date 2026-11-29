@@ -21,6 +21,19 @@
     "Accessories",
     "Collectibles"
   ],
+  "expenseCategories": [
+    "Shipping & Freight",
+    "Packaging & Supplies",
+    "Marketing & Ads",
+    "Equipment & Tools",
+    "Utilities & Rent",
+    "Other Operating Expense"
+  ],
+  "money": {
+    "accounts": ["Cash on Hand", "GCash", "Security Bank", "BDO"],
+    "savingsAccount": "Security Bank",
+    "paymentMethods": ["Cash", "GCash / e-Wallet", "Bank Transfer"]
+  },
   "usernameDomain": "@shop.local",
   "supabase": {
     "url": "https://jsbrwxmkwbraysoxyctj.supabase.co",

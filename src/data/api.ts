@@ -135,7 +135,7 @@ export async function uploadPhoto(file: File, sku: string): Promise<string> {
 export const listSales = () =>
   readAll<SaleRow>(
     'sales',
-    'id,invoiceNo:invoice_no,date,customerName:customer_name,sku,itemName:item_name,quantity,totalCost:total_cost,totalPrice:total_price,status,discountType:discount_type,discountVal:discount_val,comments,isConsigned:is_consigned,consignorPercent:consignor_percent',
+    'id,invoiceNo:invoice_no,date,customerName:customer_name,sku,itemName:item_name,quantity,totalCost:total_cost,totalPrice:total_price,status,discountType:discount_type,discountVal:discount_val,comments,isConsigned:is_consigned,consignorPercent:consignor_percent,consignSplitType:consign_split_type,consignSplitAmount:consign_split_amount',
     'id',
   );
 

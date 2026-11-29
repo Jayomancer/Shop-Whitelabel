@@ -75,6 +75,8 @@ export interface SaleRow {
   comments: string;
   isConsigned: boolean;
   consignorPercent: number | null;
+  consignSplitType?: string | null;
+  consignSplitAmount?: number | null;
 }
 
 export interface Invoice {

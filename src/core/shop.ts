@@ -14,6 +14,10 @@ export interface ShopConfig {
   locale: string;
   /** Starting product categories. Staff settings in the database replace them. */
   categories: string[];
+  /** Starting expense categories. Staff changes are saved in the database. */
+  expenseCategories: string[];
+  /** Places money is kept, and the choices offered when recording an expense. */
+  money: { accounts: string[]; savingsAccount: string; paymentMethods: string[] };
   /** Added to a sign-in name that has no "@". */
   usernameDomain: string;
   /** Public values only. Never a service_role or sb_secret_ key. */

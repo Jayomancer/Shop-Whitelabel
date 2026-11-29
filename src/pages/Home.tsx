@@ -10,7 +10,7 @@ const STEPS = [
 export function Home() {
   return (
     <>
-      <Banner title="Home">The new TypeScript version is being built. Daily work screens are ready to test.</Banner>
+      <Banner title="Home">The new TypeScript version is being built. Screens marked Ready can be tested.</Banner>
       <div className="grid">
         {STEPS.map(({ step, title }) => (
           <section className="card" key={step}>
@@ -24,7 +24,7 @@ export function Home() {
               ))}
               {step === 4 && (
                 <li>
-                  <span>Customers, expenses, reports, consignment, admin</span>
+                  <span>Consignment, admin</span>
                   <span className="tag">Not moved yet</span>
                 </li>
               )}

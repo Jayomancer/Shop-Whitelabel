@@ -5,7 +5,11 @@ import shop from '@shop';
 import { errorText } from './core/format';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
+import { Customers } from './pages/Customers';
 import { Design } from './pages/Design';
+import { Expenses } from './pages/Expenses';
+import { Money } from './pages/Money';
+import { Reports } from './pages/Reports';
 import { Home } from './pages/Home';
 import { Inventory } from './pages/Inventory';
 import { Orders } from './pages/Orders';
@@ -102,6 +106,10 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/inventory', label: 'Inventory', show: state.flags.inventory, element: <Inventory /> },
     { path: '/sales', label: 'Sales', show: state.flags.sales, element: <Sales /> },
     { path: '/orders', label: 'Orders', show: state.flags.sales, element: <Orders /> },
+    { path: '/customers', label: 'Customers', show: state.flags.customers, element: <Customers /> },
+    { path: '/expenses', label: 'Expenses', show: state.flags.expenses, element: <Expenses /> },
+    { path: '/reports', label: 'Reports', show: state.role !== 'cashier' && state.flags.reports, element: <Reports /> },
+    { path: '/money', label: 'Money', show: state.role !== 'cashier' && state.flags.money, element: <Money /> },
     { path: '/design', label: 'Page design', show: state.role !== 'cashier' && (state.flags.storefront || state.flags.landing), element: <Design /> },
     { path: '/settings', label: 'Settings', show: state.role !== 'cashier', element: <Settings /> },
   ].filter((p) => p.show);
