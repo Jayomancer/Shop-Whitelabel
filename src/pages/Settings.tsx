@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Banner } from '../components/Banner';
 import { saveBrand, saveFlag } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import type { Brand } from '../lib/brand';
@@ -38,7 +39,7 @@ export function Settings() {
 
   return (
     <section className="stack">
-      <h1>Settings</h1>
+      <Banner icon="⚙️" title="Settings" subtitle="Branding and features" />
       {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
       <form className="card stack" onSubmit={submit}>
         <h2>Branding</h2>
@@ -47,6 +48,8 @@ export function Settings() {
           {text('Tagline', 'tagline')}
           {text('Logo link', 'logoUrl', { type: 'url', placeholder: 'https://' })}
           <label>Main color<input type="color" value={form.primaryColor} onChange={(e) => set('primaryColor', e.target.value)} /></label>
+          <label>Accent color<input type="color" value={form.accentColor} onChange={(e) => set('accentColor', e.target.value)} /></label>
+          <label>Low stock warning at<input type="number" min="0" step="1" required value={form.lowStockAt} onChange={(e) => set('lowStockAt', Number(e.target.value))} /></label>
           {text('Currency code', 'currency', { required: true, pattern: '[A-Z]{3}' })}
           {text('Number format (locale)', 'locale', { required: true })}
           {text('Invoice prefix', 'invoicePrefix', { required: true, pattern: '[A-Za-z0-9]{1,8}' })}

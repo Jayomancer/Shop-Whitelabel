@@ -1,11 +1,13 @@
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Shell } from './components/Shell';
 import { loadBrand, loadFlags, loadRole } from './lib/api';
 import { AppContext, type AppState } from './lib/app-context';
 import { applyBrand } from './lib/brand';
 import { supabase } from './lib/supabase';
 import { errorText } from './lib/use-load';
+import { Dashboard } from './pages/Dashboard';
 import { Inventory } from './pages/Inventory';
 import { Login } from './pages/Login';
 import { Pos } from './pages/Pos';
@@ -88,30 +90,17 @@ function Workspace({ userId }: { userId: string }) {
 
   const { brand, flags, role } = state;
   const pages = [
-    { path: '/pos', label: 'Sell', show: flags.pos, element: <Pos /> },
-    { path: '/inventory', label: 'Inventory', show: flags.inventory, element: <Inventory /> },
-    { path: '/sales', label: 'Sales', show: flags.sales, element: <Sales /> },
-    { path: '/settings', label: 'Settings', show: role !== 'staff', element: <Settings /> },
+    { path: '/dashboard', label: 'Dashboard', icon: '🏠', tint: '#e3f2f8', show: flags.dashboard, element: <Dashboard /> },
+    { path: '/pos', label: 'Sell', icon: '🛒', tint: '#ffeeda', show: flags.pos, element: <Pos /> },
+    { path: '/inventory', label: 'Inventory', icon: '📦', tint: '#fdf3d3', show: flags.inventory, element: <Inventory /> },
+    { path: '/sales', label: 'Sales', icon: '🧾', tint: '#dbf3f1', show: flags.sales, element: <Sales /> },
+    { path: '/settings', label: 'Settings', icon: '⚙️', tint: '#e8edf2', show: role !== 'staff', element: <Settings /> },
   ].filter((p) => p.show);
   const home = pages[0]?.path;
 
   return (
     <AppContext.Provider value={{ ...state, reload }}>
-      <header className="topbar">
-        <div className="brand">
-          {brand.logoUrl && <img src={brand.logoUrl} alt="" />}
-          <strong>{brand.shopName}</strong>
-        </div>
-        <nav>
-          {pages.map((p) => (
-            <NavLink key={p.path} to={p.path}>
-              {p.label}
-            </NavLink>
-          ))}
-        </nav>
-        {signOut}
-      </header>
-      <main className="page">
+      <Shell brand={brand} pages={pages} onSignOut={() => void supabase?.auth.signOut()}>
         {error && <p className="error">{error}</p>}
         <Routes>
           {pages.map((p) => (
@@ -119,7 +108,7 @@ function Workspace({ userId }: { userId: string }) {
           ))}
           <Route path="*" element={home ? <Navigate to={home} replace /> : <p>All features are switched off.</p>} />
         </Routes>
-      </main>
+      </Shell>
     </AppContext.Provider>
   );
 }

@@ -38,7 +38,7 @@ export function ItemForm({ initial, isNew, categories, consignment, onSave, onCa
   );
 
   return (
-    <form className="card stack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit}>
       <h2>{isNew ? 'Add item' : `Edit ${initial.sku}`}</h2>
       <div className="grid">
         <label>SKU<input required disabled={!isNew} value={item.sku} onChange={(e) => set('sku', e.target.value)} /></label>

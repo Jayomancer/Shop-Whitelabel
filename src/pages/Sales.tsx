@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { groupInvoices } from '../domain/pricing';
+import { Banner } from '../components/Banner';
+import { Stat } from '../components/Stat';
+import { groupInvoices, roundMoney } from '../domain/pricing';
 import type { SaleRow, SaleStatus } from '../domain/types';
 import { listSales, setSaleStatus } from '../lib/api';
 import { useApp } from '../lib/app-context';
@@ -17,7 +19,12 @@ export function Sales() {
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
 
-  const invoices = groupInvoices(rows).filter(
+  const all = groupInvoices(rows);
+  const totalOf = (status: SaleStatus) => {
+    const list = all.filter((i) => i.status === status);
+    return { value: loading || error ? '–' : formatMoney(roundMoney(list.reduce((n, i) => n + i.total, 0)), brand), note: `${list.length} invoice${list.length === 1 ? '' : 's'}` };
+  };
+  const invoices = all.filter(
     (i) => (filter === 'All' || i.status === filter) && matches(query, i.invoiceNo, i.customerName, ...i.lines.map((l) => `${l.itemName} ${l.sku}`)),
   );
 
@@ -37,12 +44,16 @@ export function Sales() {
 
   return (
     <section className="stack">
-      <h1>Sales</h1>
-      <div className="grid">
-        <input type="search" placeholder="Search invoice, customer or item" aria-label="Search sales" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value as 'All' | SaleStatus)}>
-          {['All', 'Paid', 'Reserved', 'Voided'].map((s) => <option key={s}>{s}</option>)}
-        </select>
+      <Banner icon="🧾" title="Sales" subtitle="Invoices and payments" />
+      <div className="stats">
+        <Stat icon="✅" label="Paid" {...totalOf('Paid')} />
+        <Stat icon="⏳" label="Unpaid" {...totalOf('Reserved')} />
+      </div>
+      <input type="search" placeholder="Search invoice, customer or item" aria-label="Search sales" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="chips" role="group" aria-label="Filter by status">
+        {(['All', 'Paid', 'Reserved', 'Voided'] as const).map((s) => (
+          <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)}>{s}</button>
+        ))}
       </div>
       {(error || actionError) && <p className="error" role="alert">{error || actionError}</p>}
       {loading && <p>Loading…</p>}

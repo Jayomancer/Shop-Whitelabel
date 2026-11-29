@@ -17,7 +17,7 @@ export function Login() {
   }
 
   return (
-    <main className="center">
+    <main className="center login">
       <form className="card narrow stack" onSubmit={submit}>
         <h1>Staff sign in</h1>
         <label>

@@ -4,7 +4,7 @@ Point of sale and inventory for one shop per deployment. Name, logo, color, curr
 
 ## What is in stage 1
 
-Staff sign in, Inventory, Sell (POS), Sales history, branding settings and feature switches.
+Staff sign in, Dashboard, Inventory, Sell (POS), Sales history, branding settings and feature switches.
 
 Not ported yet: online storefront and orders, landing page builder, customers, expenses, reports, consignment settlements, money tracker, referrals, trade offers, barcodes, imports and exports.
 

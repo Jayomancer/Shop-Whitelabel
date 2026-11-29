@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Banner } from '../components/Banner';
+import { Thumb } from '../components/Thumb';
 import { cartTotal, lineTotal } from '../domain/pricing';
 import type { CartLine, DiscountType, Item } from '../domain/types';
 import { listItems, recordSale } from '../lib/api';
@@ -20,7 +22,23 @@ export function Pos() {
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const available = items.filter((i) => i.stock > 0 && matches(query, i.sku, i.name, i.category));
+  const [category, setCategory] = useState('');
+  const inStock = items.filter((i) => i.stock > 0);
+  const categories = [...new Set(inStock.map((i) => i.category).filter(Boolean))].sort();
+  // If the chosen category sells out, fall back to showing everything.
+  const activeCategory = categories.includes(category) ? category : '';
+  const available = inStock.filter((i) => (!activeCategory || i.category === activeCategory) && matches(query, i.sku, i.name, i.category));
+  const units = cart.reduce((n, l) => n + (l.quantity || 0), 0);
+  // On phones the shortcut to the cart is only needed while the cart is off screen.
+  const cartRef = useRef<HTMLElement>(null);
+  const [cartVisible, setCartVisible] = useState(false);
+  useEffect(() => {
+    const el = cartRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setCartVisible(entry?.isIntersecting ?? false), { rootMargin: '0px 0px -40% 0px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const total = cartTotal(cart, flags.discounts);
 
   function add(item: Item) {
@@ -62,18 +80,26 @@ export function Pos() {
   }
 
   return (
-    <section className="pos">
+    <section className="stack">
+      <Banner icon="🛒" title="Sell" subtitle="Tap a product to add it to the cart" />
+      <div className="pos">
       <div className="stack">
-        <h1>Sell</h1>
         <input type="search" placeholder="Search name, SKU or category" aria-label="Search items" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {categories.length > 1 && (
+          <div className="chips" role="group" aria-label="Category">
+            {['', ...categories].map((c) => (
+              <button key={c} aria-pressed={activeCategory === c} onClick={() => setCategory(c)}>{c || 'All'}</button>
+            ))}
+          </div>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         {loading && <p>Loading…</p>}
         {!loading && available.length === 0 && <p className="muted">No items in stock match.</p>}
         <div className="products">
           {available.map((i) => (
             <button key={i.sku} className="product" onClick={() => add(i)}>
-              {i.imageUrl && <img src={i.imageUrl} alt="" loading="lazy" />}
-              <span>{i.name}</span>
+              <Thumb src={i.imageUrl} name={i.name} />
+              <span className="product-name">{i.name}</span>
               <small className="muted">{i.sku} · {i.stock} left</small>
               <strong>{formatMoney(i.price, brand)}</strong>
             </button>
@@ -81,8 +107,14 @@ export function Pos() {
         </div>
       </div>
 
-      <aside className="card stack">
-        <h2>Cart</h2>
+      <aside id="cart" ref={cartRef} className="card stack">
+        <div className="row">
+          <h2>New transaction</h2>
+          <div className="row">
+            <span className="tag count">{units} item{units === 1 ? '' : 's'}</span>
+            {cart.length > 0 && <button onClick={() => { setCart([]); setMessage(null); }}>Clear</button>}
+          </div>
+        </div>
         {cart.length === 0 && <p className="muted">Tap an item to add it.</p>}
         {cart.map((l) => (
           <div key={l.sku} className="cart-line">
@@ -91,7 +123,14 @@ export function Pos() {
               <button aria-label={`Remove ${l.name}`} onClick={() => setCart((prev) => prev.filter((x) => x.sku !== l.sku))}>✕</button>
             </div>
             <div className="grid compact">
-              <label>Qty<input type="number" min="1" max={l.stock} value={Number.isNaN(l.quantity) ? '' : l.quantity} onChange={(e) => change(l.sku, { quantity: e.target.valueAsNumber })} /></label>
+              <div className="field">
+                Qty
+                <span className="stepper">
+                  <button type="button" aria-label={`One less ${l.name}`} disabled={!(l.quantity > 1)} onClick={() => change(l.sku, { quantity: l.quantity - 1 })}>−</button>
+                  <input aria-label={`Quantity of ${l.name}`} type="number" min="1" max={l.stock} value={Number.isNaN(l.quantity) ? '' : l.quantity} onChange={(e) => change(l.sku, { quantity: e.target.valueAsNumber })} />
+                  <button type="button" aria-label={`One more ${l.name}`} disabled={l.quantity >= l.stock} onClick={() => change(l.sku, { quantity: (l.quantity || 0) + 1 })}>+</button>
+                </span>
+              </div>
               <label>Price<input type="number" min="0" step="0.01" value={Number.isNaN(l.unitPrice) ? '' : l.unitPrice} onChange={(e) => change(l.sku, { unitPrice: e.target.valueAsNumber })} /></label>
               {flags.discounts && (
                 <>
@@ -127,6 +166,12 @@ export function Pos() {
         {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
         <button className="primary" disabled={busy || cart.length === 0} onClick={() => void checkout()}>{busy ? 'Saving…' : 'Complete sale'}</button>
       </aside>
+      </div>
+      {cart.length > 0 && !cartVisible && (
+        <button className="primary cart-jump" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+          View cart ({units}) · {formatMoney(total || 0, brand)}
+        </button>
+      )}
     </section>
   );
 }

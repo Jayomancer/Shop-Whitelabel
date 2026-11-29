@@ -4,6 +4,8 @@ export interface Brand {
   tagline: string;
   logoUrl: string;
   primaryColor: string;
+  accentColor: string;
+  lowStockAt: number;
   currency: string;
   locale: string;
   invoicePrefix: string;
@@ -15,7 +17,9 @@ export const DEFAULT_BRAND: Brand = {
   shopName: 'My Shop',
   tagline: 'Point of sale and inventory',
   logoUrl: '',
-  primaryColor: '#2563eb',
+  primaryColor: '#177e8c',
+  accentColor: '#5db3d4',
+  lowStockAt: 2,
   currency: 'PHP',
   locale: 'en-PH',
   invoicePrefix: 'INV',
@@ -33,9 +37,11 @@ export function textOn(hex: string): string {
 }
 
 export function applyBrand(brand: Brand): void {
-  const color = /^#[0-9a-f]{6}$/i.test(brand.primaryColor) ? brand.primaryColor : DEFAULT_BRAND.primaryColor;
+  const valid = (value: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(value) ? value : fallback);
+  const color = valid(brand.primaryColor, DEFAULT_BRAND.primaryColor);
   const root = document.documentElement.style;
   root.setProperty('--brand', color);
+  root.setProperty('--accent', valid(brand.accentColor, DEFAULT_BRAND.accentColor));
   root.setProperty('--on-brand', textOn(color));
   document.title = brand.shopName;
 }
