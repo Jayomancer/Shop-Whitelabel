@@ -1,16 +1,18 @@
 import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import shop from '@shop';
 import { errorText } from './core/format';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
 import { Home } from './pages/Home';
 import { Inventory } from './pages/Inventory';
-import { Login } from './pages/Login';
+import { Orders } from './pages/Orders';
 import { CART_KEY, Pos } from './pages/Pos';
 import { Sales } from './pages/Sales';
 import { Settings } from './pages/Settings';
+import { PublicSite } from './store/PublicSite';
+import { Store } from './store/Store';
 import { AppContext } from './ui/app-context';
 
 function Notice({ title, children }: { title: string; children?: ReactNode }) {
@@ -33,11 +35,12 @@ export function App() {
   }, []);
 
   if (session === undefined) return <Notice title="Loading…" />;
-  if (!session) return <Login />;
+  if (!session) return <PublicSite />;
   return <SignedIn key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} />;
 }
 
 function SignedIn({ userId, email }: { userId: string; email: string }) {
+  const location = useLocation();
   const [state, setState] = useState<Workspace | null | 'denied'>(null);
   const [error, setError] = useState('');
 
@@ -86,12 +89,18 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     );
   }
 
+  // Staff can look at the store, and shared product links (/?p=...) open it.
+  if (location.pathname === '/store' || (location.pathname === '/' && location.search.includes('p='))) {
+    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} staff />;
+  }
+
   // A screen shows when its feature is switched on. Settings is for admins.
   const pages = [
     { path: '/dashboard', label: 'Home', show: true, element: <Home /> },
     { path: '/pos', label: 'POS', show: state.flags.pos, element: <Pos /> },
     { path: '/inventory', label: 'Inventory', show: state.flags.inventory, element: <Inventory /> },
     { path: '/sales', label: 'Sales', show: state.flags.sales, element: <Sales /> },
+    { path: '/orders', label: 'Orders', show: state.flags.sales, element: <Orders /> },
     { path: '/settings', label: 'Settings', show: state.role !== 'cashier', element: <Settings /> },
   ].filter((p) => p.show);
 
@@ -107,6 +116,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
             {pages.map((p) => (
               <NavLink key={p.path} to={p.path}>{p.label}</NavLink>
             ))}
+            {state.flags.storefront && <Link to="/store">View store</Link>}
           </nav>
           {signOut}
         </aside>

@@ -21,6 +21,13 @@ describe('every shop in shops/', () => {
   });
 });
 
+describe('server functions', () => {
+  it('know every shop', async () => {
+    const { shopIds } = await import('../../api/_shop.js');
+    expect([...shopIds].sort()).toEqual(readdirSync('shops').sort());
+  });
+});
+
 describe('feature switches', () => {
   it('treats a missing row as on and ignores unknown rows', () => {
     const flags = resolveFlags([{ key: 'trade', enabled: false }, { key: 'nope', enabled: false }]);

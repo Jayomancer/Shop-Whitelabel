@@ -18,6 +18,7 @@ body { margin: 0; background: var(--brand-paper); color: var(--ink); font-family
 h1, h2, .brand strong { font-family: var(--brand-font); font-weight: 600; margin: 0; }
 h1 { font-size: var(--fs-title); }
 h2 { font-size: var(--fs-head); }
+h3 { font-size: var(--fs-sub); margin: 0; }
 p, figure { margin: 0; }
 small { font-size: var(--fs-small); }
 button, input, select { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 10px 12px; }
@@ -46,7 +47,7 @@ aside { background: var(--surface); border-right: 1px solid var(--line); padding
 .brand { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sub); }
 .brand img { width: 40px; height: 40px; }
 nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
-nav a { padding: 10px 12px; border-radius: var(--radius); color: var(--ink); text-decoration: none; font-weight: 600; }
+nav a { white-space: nowrap; padding: 10px 12px; border-radius: var(--radius); color: var(--ink); text-decoration: none; font-weight: 600; }
 nav a.active { background: var(--brand-primary); color: #fff; box-shadow: inset 4px 0 0 var(--brand-accent); }
 .page { padding: 16px; display: flex; flex-direction: column; gap: 16px; max-width: 1100px; width: 100%; }
 @media (max-width: 700px) {
@@ -106,6 +107,30 @@ dd { margin: 0; text-align: right; }
 .total { font-size: var(--fs-head); font-weight: 700; }
 .card.invoice { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
 .invoice > div { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+
+/* Online store */
+.shopfront { display: flex; flex-direction: column; min-height: 100dvh; }
+.shopfront > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--surface); border-bottom: 4px solid var(--brand-accent); }
+.shopfront .brand { margin-right: auto; }
+.shop-hero { background: var(--brand-dark) center / cover; color: #fff; padding: 40px 16px; }
+.shopfront > main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+.shopfront > footer { padding: 24px 16px 80px; text-align: center; }
+a { color: var(--brand-primary); }
+.floating-cart { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(360px, calc(100vw - 32px)); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.hero-photo { width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; background: var(--brand-soft); }
+.thumbs { display: flex; gap: 8px; overflow-x: auto; }
+.thumbs button { padding: 2px; flex: none; }
+.thumbs button[aria-pressed='true'] { border: 2px solid var(--brand-primary); }
+.thumbs img { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.description { white-space: pre-line; overflow-wrap: anywhere; }
+.cart-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cart-row img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.qty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.qty button { padding: 4px 12px; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; list-style: none; padding: 0; margin: 0; text-align: center; font-size: var(--fs-caption); color: var(--muted); }
+.steps li { border-top: 6px solid var(--line); padding-top: 6px; }
+.steps li.done { border-color: var(--brand-accent); color: var(--ink); font-weight: 700; }
 
 /* Printing: only the receipt or the labels */
 .print-area { display: none; }

@@ -24,7 +24,8 @@
       "@shop": [
         "./shops/maxcyn/shop.ts"
       ]
-    }
+    },
+    "resolveJsonModule": true
   },
   "include": [
     "src",

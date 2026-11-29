@@ -4,6 +4,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/share/:sku",
+      "destination": "/api/share?sku=:sku"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
@@ -25,6 +33,12 @@
           "value": "strict-origin-when-cross-origin"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/restock-notify",
+      "schedule": "0 1 * * *"
     }
   ]
 }

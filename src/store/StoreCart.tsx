@@ -1,0 +1,140 @@
+import { useState, type FormEvent } from 'react';
+import { errorText } from '../core/format';
+import { cartLines, checkoutProblem, setQuantity, type CartRow, type Checkout, type Product } from '../core/store';
+import { listProducts, submitOrder } from '../data/store';
+import { Dialog } from '../ui/Dialog';
+import { amount } from '../ui/money';
+
+const EMPTY: Checkout = { name: '', phone: '', email: '', address: '', notes: '' };
+const ORDER_KEY = 'shop_order_key';
+
+/** The same key is sent again if a submit is retried, so one order is never created twice. */
+function orderKey(): string {
+  try {
+    const saved = sessionStorage.getItem(ORDER_KEY);
+    if (saved) return saved;
+    const next = crypto.randomUUID();
+    sessionStorage.setItem(ORDER_KEY, next);
+    return next;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function referralCode(): string {
+  try {
+    return localStorage.getItem('shop_referral') ?? '';
+  } catch {
+    return '';
+  }
+}
+
+interface Props {
+  cart: CartRow[];
+  products: Product[];
+  onCart: (cart: CartRow[]) => void;
+  onProducts: (products: Product[]) => void;
+  onClose: () => void;
+}
+
+export function StoreCart({ cart, products, onCart, onProducts, onClose }: Props) {
+  const [step, setStep] = useState<'cart' | 'checkout'>('cart');
+  const [details, setDetails] = useState(EMPTY);
+  const [trap, setTrap] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState('');
+  const lines = cartLines(cart, products);
+  const total = lines.reduce((sum, l) => sum + l.total, 0);
+  const set = (key: keyof Checkout, value: string) => setDetails((d) => ({ ...d, [key]: value }));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const problem = checkoutProblem(details);
+    if (problem) return setError(problem);
+    setBusy(true);
+    setError('');
+    try {
+      const result = await submitOrder(details, lines.map((l) => ({ sku: l.product.sku, quantity: l.quantity })), orderKey(), trap, referralCode());
+      try {
+        sessionStorage.removeItem(ORDER_KEY);
+      } catch {
+        /* nothing saved */
+      }
+      setSent(result.order_no);
+      onCart([]);
+      void listProducts().then(onProducts, () => undefined);
+    } catch (err) {
+      setError(errorText(err));
+      // Show today's stock, which may be why the order was refused.
+      void listProducts().then(onProducts, () => undefined);
+    }
+    setBusy(false);
+  }
+
+  if (sent) {
+    return (
+      <Dialog title="Order sent" onClose={onClose}>
+        <div className="stack">
+          <p>Thank you. We received your order and will contact you to confirm it. No payment has been collected.</p>
+          <p className="total">Order number: {sent}</p>
+          <p className="muted">Save this number. Use Track order with your phone number to check on it.</p>
+          <button className="primary" onClick={() => void navigator.clipboard?.writeText(sent)}>Copy order number</button>
+        </div>
+      </Dialog>
+    );
+  }
+
+  return (
+    <Dialog title={step === 'cart' ? 'Your cart' : 'Checkout'} onClose={onClose}>
+      {!lines.length ? (
+        <p className="muted">Your cart is empty. Add an item to get started.</p>
+      ) : step === 'cart' ? (
+        <div className="stack">
+          <ul>
+            {lines.map(({ product, quantity, total }) => (
+              <li className="cart-row" key={product.sku}>
+                {product.photos[0] ? <img src={product.photos[0]} alt="" /> : <span />}
+                <div>
+                  <strong>{product.name}</strong>
+                  <div className="qty">
+                    <button aria-label={`One less ${product.name}`} onClick={() => onCart(setQuantity(cart, product, quantity - 1))}>−</button>
+                    <span>{quantity}</span>
+                    <button aria-label={`One more ${product.name}`} disabled={quantity >= product.stock} onClick={() => onCart(setQuantity(cart, product, quantity + 1))}>+</button>
+                    <button onClick={() => onCart(setQuantity(cart, product, 0))}>Remove</button>
+                  </div>
+                </div>
+                <span className="price">{amount(total)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="total">Total: {amount(total)}</p>
+          <button className="accent" onClick={() => setStep('checkout')}>Check out</button>
+        </div>
+      ) : (
+        <form className="stack" onSubmit={submit}>
+          <label>Full name<input autoComplete="name" maxLength={120} required value={details.name} onChange={(e) => set('name', e.target.value)} /></label>
+          <label>Phone number<input type="tel" autoComplete="tel" maxLength={40} required value={details.phone} onChange={(e) => set('phone', e.target.value)} /></label>
+          <label>Email (optional)<input type="email" autoComplete="email" maxLength={160} value={details.email} onChange={(e) => set('email', e.target.value)} /></label>
+          <label>Delivery address<textarea autoComplete="street-address" rows={3} maxLength={500} required value={details.address} onChange={(e) => set('address', e.target.value)} /></label>
+          <label>Order notes (optional)<textarea rows={2} maxLength={500} value={details.notes} onChange={(e) => set('notes', e.target.value)} /></label>
+          {/* Hidden from people; automated spam tends to fill it in. */}
+          <input className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} />
+          <ul className="stack">
+            {lines.map((l) => (
+              <li className="row" key={l.product.sku}><span>{l.quantity} × {l.product.name}</span><span>{amount(l.total)}</span></li>
+            ))}
+          </ul>
+          <p className="total">Total: {amount(total)}</p>
+          <p className="muted">This sends an order request. No payment is collected now.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="row">
+            <button type="button" onClick={() => setStep('cart')}>Back to cart</button>
+            <button className="accent" disabled={busy}>{busy ? 'Sending…' : 'Send order'}</button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
