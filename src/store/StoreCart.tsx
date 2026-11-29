@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
-import { cartLines, checkoutProblem, setQuantity, type CartRow, type Checkout, type Product } from '../core/store';
+import { cartLines, checkoutProblem, savedDetails, setQuantity, type CartRow, type Checkout, type Product } from '../core/store';
 import { listProducts, submitOrder } from '../data/store';
 import type { StorePayment } from '../core/payment';
 import type { Words } from '../core/wording';
@@ -11,6 +11,24 @@ import { amount } from '../ui/money';
 
 const EMPTY: Checkout = { name: '', phone: '', email: '', address: '', notes: '' };
 const ORDER_KEY = 'shop_order_key';
+// The same saved details as the current store.
+const DETAILS = 'jt_store_customer_v1';
+
+function readDetails() {
+  try {
+    return savedDetails(localStorage.getItem(DETAILS));
+  } catch {
+    return null;
+  }
+}
+function keepDetails({ name, phone, email, address }: Checkout, keep: boolean) {
+  try {
+    if (keep) localStorage.setItem(DETAILS, JSON.stringify({ name, phone, email, address }));
+    else localStorage.removeItem(DETAILS);
+  } catch {
+    /* private browsing: nothing is kept */
+  }
+}
 
 /** The same key is sent again if a submit is retried, so one order is never created twice. */
 function orderKey(): string {
@@ -34,11 +52,16 @@ interface Props {
   words: Words;
   payment: StorePayment;
   onTrack: () => void;
+  /** Offer to keep the visitor's details on this device. */
+  remember: boolean;
 }
 
-export function StoreCart({ cart, products, onCart, onProducts, onClose, words: w, payment, onTrack }: Props) {
+export function StoreCart({ cart, products, onCart, onProducts, onClose, words: w, payment, onTrack, remember }: Props) {
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
-  const [details, setDetails] = useState(EMPTY);
+  const [kept] = useState(() => (remember ? readDetails() : null));
+  const [details, setDetails] = useState<Checkout>(() => ({ ...EMPTY, ...kept }));
+  const [keep, setKeep] = useState(!!kept);
+  const [recap, setRecap] = useState<{ text: string; total: number }[]>([]);
   const [trap, setTrap] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,6 +84,8 @@ export function StoreCart({ cart, products, onCart, onProducts, onClose, words: 
       } catch {
         /* nothing saved */
       }
+      if (remember) keepDetails(details, keep);
+      setRecap(lines.map((l) => ({ text: `${l.quantity} × ${l.product.name}`, total: l.total })));
       setSent(result.order_no);
       onCart([]);
       void listProducts().then(onProducts, () => undefined);
@@ -79,6 +104,10 @@ export function StoreCart({ cart, products, onCart, onProducts, onClose, words: 
           <p>{w('sent', 'body')}</p>
           <p className="total">Order number: {sent}</p>
           <button onClick={() => void navigator.clipboard?.writeText(sent)}>Copy order number</button>
+          <ul className="stack">
+            {recap.map((l, i) => <li className="row" key={i}><span>{l.text}</span><span>{amount(l.total)}</span></li>)}
+            <li className="row total"><span>Total</span><span>{amount(recap.reduce((n, l) => n + l.total, 0))}</span></li>
+          </ul>
           <PayInfo payment={payment} sent />
           <p className="muted">Save your order number. Use Track order with your phone number to check on it.</p>
           <button onClick={onTrack}>Track my order</button>
@@ -121,6 +150,7 @@ export function StoreCart({ cart, products, onCart, onProducts, onClose, words: 
           <label>Email (optional)<input type="email" autoComplete="email" maxLength={160} value={details.email} onChange={(e) => set('email', e.target.value)} /></label>
           <label>Delivery address<textarea autoComplete="street-address" rows={3} maxLength={500} required value={details.address} onChange={(e) => set('address', e.target.value)} /></label>
           <label>Order notes (optional)<textarea rows={2} maxLength={500} value={details.notes} onChange={(e) => set('notes', e.target.value)} /></label>
+          {remember && <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Remember my details on this device for next time</label>}
           {/* Hidden from people; automated spam tends to fill it in. */}
           <input className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} />
           <ul className="stack">

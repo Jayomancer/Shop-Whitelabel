@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { matches } from '../core/format';
 import { announcements, DEFAULT_STORE_SECTIONS, list, num, obj, text, type Json, link } from '../core/page';
-import { cartLines, readCart, setQuantity, sortProducts, type CartRow, type Product, type Sort } from '../core/store';
+import { addViewed, cartLines, inPriceRange, readCart, savedStrings, setQuantity, sortProducts, type CartRow, type Product, type Sort } from '../core/store';
 import { loadPageConfig } from '../data/pages';
 import { listProducts } from '../data/store';
 import { Announcements, LegalFooter, StoreBlock } from './PageParts';
@@ -22,6 +22,7 @@ import { TrackDialog } from './TrackDialog';
 // The same saved cart as the current store, so a visitor keeps it after the switch.
 const CART = 'shop_public_store_cart_v1';
 const SAVED = 'jt_wish_v1';
+const VIEWED = 'jt_store_recent_v1';
 
 function stored(key: string): string | null {
   try {
@@ -37,14 +38,6 @@ function store(key: string, value: unknown) {
     /* private browsing: kept in memory only */
   }
 }
-function savedList(): string[] {
-  try {
-    const value: unknown = JSON.parse(stored(SAVED) ?? '[]');
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 // The store still works if the page settings cannot be read.
 const loadSettings = () => loadPageConfig().catch((): Json => ({}));
@@ -56,11 +49,13 @@ interface Props {
   live?: boolean;
   referrals?: boolean;
   staff: boolean;
+  /** Price filter, photo zoom, suggestions, recently viewed and remembered details. */
+  extras?: boolean;
   /** Given by the designer to preview unpublished settings. */
   preview?: Json;
 }
 
-export function Store({ wishlist, changes, trade = false, live = false, referrals = false, staff, preview }: Props) {
+export function Store({ wishlist, changes, trade = false, live = false, referrals = false, staff, extras = true, preview }: Props) {
   const { data: published } = useLoad(loadSettings);
   const config = preview ?? published ?? {};
   const w = words(config, shop.name);
@@ -77,7 +72,10 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
   const [savedOnly, setSavedOnly] = useState(false);
   const [more, setMore] = useState(0);
   const [cart, setCart] = useState<CartRow[]>(() => readCart(stored(CART)));
-  const [saved, setSaved] = useState(savedList);
+  const [saved, setSaved] = useState(() => savedStrings(stored(SAVED)));
+  const [viewed, setViewed] = useState(() => savedStrings(stored(VIEWED)));
+  const [min, setMin] = useState('');
+  const [max, setMax] = useState('');
   const [panel, setPanel] = useState<'cart' | 'track' | null>(null);
 
   const products = fresh ?? data;
@@ -87,6 +85,14 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
 
   useEffect(() => store(CART, cart), [cart]);
   useEffect(() => store(SAVED, saved), [saved]);
+  useEffect(() => store(VIEWED, viewed), [viewed]);
+  const openSku = open?.sku;
+  // Looking at the designer's preview does not count as viewing.
+  useEffect(() => {
+    if (openSku && !preview) setViewed((v) => addViewed(v, openSku));
+  }, [openSku, !preview]); // eslint-disable-line react-hooks/exhaustive-deps
+  const priceFilter = extras && catalog.showPriceFilter !== false;
+  const recent = extras && catalog.showRecentlyViewed !== false ? viewed.flatMap((sku) => (products ?? []).filter((p) => p.sku === sku && p.sku !== openSku)).slice(0, 6) : [];
   const referrer = useReferral(referrals && !preview);
 
   // Until the visitor chooses, follow the shop's settings.
@@ -95,7 +101,7 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
   const availableOnly = chosenAvailable ?? catalog.hideSoldOut !== false;
   const pageSize = num(catalog.pageSize, 24, 8, 96);
   const limit = pageSize + more;
-  const filtering = !!(query.trim() || category || savedOnly);
+  const filtering = !!(query.trim() || category || savedOnly || (priceFilter && (min || max)));
   const custom = list(config.sections);
   const sections = (custom.length ? custom : DEFAULT_STORE_SECTIONS).filter((s) => s.enabled !== false);
   // Every product must stay reachable, even if the "All products" section was removed.
@@ -107,6 +113,7 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
       (p) =>
         (!category || p.categories.includes(category)) &&
         (savedOnly ? saved.includes(p.sku) : !availableOnly || p.stock > 0) &&
+        (!priceFilter || inPriceRange(p.price, min, max)) &&
         matches(query, p.name, p.sku, p.categories.join(' ')),
     ),
     sort,
@@ -153,6 +160,12 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
             <option value="high">Price: high to low</option>
             <option value="name">Name</option>
           </select>
+          {priceFilter && (
+            <div className="price-range">
+              <input type="number" min="0" inputMode="decimal" aria-label="Lowest price" placeholder="Min price" value={min} onChange={(e) => setMin(e.target.value)} />
+              <input type="number" min="0" inputMode="decimal" aria-label="Highest price" placeholder="Max price" value={max} onChange={(e) => setMax(e.target.value)} />
+            </div>
+          )}
           {wishlist && <button aria-pressed={savedOnly} className={savedOnly ? 'primary' : ''} onClick={() => setSavedOnly(!savedOnly)}>♥ {w('wishlist', 'list')} ({saved.length})</button>}
         </div>
         {error && <p className="error" role="alert">We could not load the products. <button onClick={() => void reload()}>Try again</button></p>}
@@ -161,6 +174,14 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
         {!filtering && referrer && referrer.skus.length > 0 && <Picks name={referrer.name} products={(products ?? []).filter((p) => p.stock > 0 && referrer.skus.includes(p.sku))} onOpen={show} />}
         {layout.map((section, index) => {
           const key = text(section.id, String(index));
+          const recentBlock = (title: string) => recent.length > 0 && (
+            <section className="stack">
+              <div className="row"><h2>{title}</h2><button onClick={() => setViewed([])}>Clear</button></div>
+              <ProductList products={recent} onOpen={show} />
+            </section>
+          );
+          if (section.type === 'viewed') return <Fragment key={key}>{recentBlock(text(section.title) || 'Recently viewed')}</Fragment>;
+          const addRecent = section.type === 'all' && !filtering && !layout.some((s) => s.type === 'viewed');
           if (section.type === 'hero' || section.type === 'text') return <StoreBlock key={key} section={section} />;
           let picks: Product[];
           if (section.type === 'all') picks = shown.slice(0, limit);
@@ -175,11 +196,14 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
           }
           if (!picks.length) return null;
           return (
-            <section className="stack" key={key}>
-              {text(section.title) && <h2>{text(section.title)}</h2>}
-              <ProductList products={picks} onOpen={show} />
-              {section.type === 'all' && shown.length > limit && <button onClick={() => setMore(more + pageSize)}>{text(catalog.loadMoreLabel, 'Show more')}</button>}
-            </section>
+            <Fragment key={key}>
+              {addRecent && recentBlock('Recently viewed')}
+              <section className="stack">
+                {text(section.title) && <h2>{text(section.title)}</h2>}
+                <ProductList products={picks} onOpen={show} />
+                {section.type === 'all' && shown.length > limit && <button onClick={() => setMore(more + pageSize)}>{text(catalog.loadMoreLabel, 'Show more')}</button>}
+              </section>
+            </Fragment>
           );
         })}
       </main>
@@ -201,11 +225,14 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
           onSave={() => setSaved((s) => (s.includes(open.sku) ? s.filter((x) => x !== open.sku) : [...s, open.sku]))}
           onAdd={() => add(open)}
           onClose={() => show(null)}
+          extras={extras}
+          products={products ?? []}
+          onOpen={show}
         />
       )}
       {count > 0 && !panel && <button className="primary floating-cart" onClick={() => { show(null); setPanel('cart'); }}>View cart ({count}), {amount(lines.reduce((s, l) => s + l.total, 0))}</button>}
       {live && !panel && !preview && <LiveButton config={config} />}
-      {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} words={w} payment={storePayment(config)} onTrack={() => setPanel('track')} onClose={() => setPanel(null)} />}
+      {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} words={w} payment={storePayment(config)} remember={extras} onTrack={() => setPanel('track')} onClose={() => setPanel(null)} />}
       {panel === 'track' && <TrackDialog words={w} changes={changes} onClose={() => setPanel(null)} />}
     </div>
   );

@@ -29,7 +29,7 @@ export function PublicSite() {
   if (!data) return <Store wishlist={false} changes={false} staff={false} />;
   const { flags, config } = data;
   if (showLanding) return <LandingPage config={config} staff={false} live={flags.live} />;
-  if (flags.storefront) return <Store wishlist={flags.wishlist} changes={flags.ordermods} trade={flags.trade} live={flags.live} referrals={flags.referrals} staff={false} />;
+  if (flags.storefront) return <Store wishlist={flags.wishlist} changes={flags.ordermods} trade={flags.trade} live={flags.live} referrals={flags.referrals} extras={flags.storeextras} staff={false} />;
   if (flags.closedlogin) return <Login />;
   const messenger = link(obj(obj(config.landing).contact).messenger);
   const w = words(config, shop.name);

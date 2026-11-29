@@ -142,7 +142,7 @@ export function Design() {
             {/* The preview is for looking only; its links and buttons are switched off. */}
             <section className="preview" aria-label="Preview">
               <div inert>
-                {tab === 'landing' ? <Landing config={config} products={data?.products ?? []} /> : <Store preview={config} wishlist={flags.wishlist} changes={false} staff />}
+                {tab === 'landing' ? <Landing config={config} products={data?.products ?? []} /> : <Store preview={config} extras={flags.storeextras} wishlist={flags.wishlist} changes={false} staff />}
               </div>
             </section>
           </div>

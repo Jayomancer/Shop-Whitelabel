@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
-import type { Product } from '../core/store';
+import { related, type Product } from '../core/store';
 import { notifyMe } from '../data/store';
 import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
+import { ProductList } from './ProductList';
 import { TradeForm } from './TradeForm';
 
 interface Props {
@@ -18,9 +19,12 @@ interface Props {
   onAdd: () => void;
   onClose: () => void;
   words: Words;
+  extras: boolean;
+  products: Product[];
+  onOpen: (sku: string) => void;
 }
 
-export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, onSave, onAdd, onClose, words: w }: Props) {
+export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, onSave, onAdd, onClose, words: w, extras, products, onOpen }: Props) {
   const [photo, setPhoto] = useState(0);
   const [contact, setContact] = useState('');
   const [trap, setTrap] = useState('');
@@ -29,6 +33,9 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
   const soldOut = product.stock <= 0;
   const [offering, setOffering] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [zoom, setZoom] = useState<'' | 'fit' | 'full'>('');
+  const suggested = extras ? related(product, products) : [];
+  const url = product.photos[photo] ?? product.photos[0];
 
   async function askForNotice(e: FormEvent) {
     e.preventDefault();
@@ -56,9 +63,12 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
   }
 
   return (
+    <>
     <Dialog title={product.name} onClose={onClose}>
       <div className="stack">
-        {product.photos.length > 0 ? <img className="hero-photo" src={product.photos[photo] ?? product.photos[0]} alt={product.name} /> : <div className="no-photo">No photo</div>}
+        {!url ? <div className="no-photo">No photo</div> : !extras ? <img className="hero-photo" src={url} alt={product.name} /> : (
+          <button type="button" className="picture" aria-label="Zoom the picture" onClick={() => setZoom('fit')}><img className="hero-photo" src={url} alt={product.name} /></button>
+        )}
         {product.photos.length > 1 && (
           <div className="thumbs">
             {product.photos.map((url, i) => (
@@ -89,7 +99,24 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
           </form>
         )}
         {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
+        {suggested.length > 0 && (
+          <section className="stack">
+            <h3>You may also like</h3>
+            <ProductList products={suggested} onOpen={onOpen} />
+          </section>
+        )}
       </div>
     </Dialog>
+    {zoom && url && (
+      <Dialog title={product.name} onClose={() => setZoom('')}>
+        <div className="zoom">
+          <button type="button" className="picture" aria-label={zoom === 'fit' ? 'Zoom in' : 'Zoom out'} onClick={() => setZoom(zoom === 'fit' ? 'full' : 'fit')}>
+            <img className={zoom} src={url} alt={product.name} />
+          </button>
+        </div>
+        <p className="muted">Tap the picture to zoom {zoom === 'fit' ? 'in' : 'out'}.</p>
+      </Dialog>
+    )}
+    </>
   );
 }

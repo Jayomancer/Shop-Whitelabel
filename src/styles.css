@@ -285,3 +285,10 @@ button.pick { display: flex; align-items: center; gap: 12px; width: 100%; text-a
 button.pick img, button.pick .no-photo { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 8px; font-size: var(--fs-caption); }
 button.pick > span:nth-of-type(n) { display: flex; flex-direction: column; min-width: 0; }
 button.pick > span:last-child { margin-left: auto; align-items: flex-end; flex: none; }
+/* Online store extras */
+.price-range { display: flex; gap: 8px; }
+.price-range input { width: 112px; }
+.zoom { overflow: auto; max-height: 70dvh; }
+.zoom button.picture { display: block; width: 100%; }
+.zoom img { display: block; width: 100%; max-height: 70dvh; object-fit: contain; cursor: zoom-in; }
+.zoom img.full { width: 220%; max-width: none; max-height: none; cursor: zoom-out; }

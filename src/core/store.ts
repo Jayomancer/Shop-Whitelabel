@@ -105,3 +105,39 @@ export function trackStep(status: string, fulfillment: string | null): number {
   if (byFulfillment >= 0) return byFulfillment + 2;
   return status === 'confirmed' || status === 'completed' ? 1 : 0;
 }
+
+/** Other things in stock that share a category with this one. */
+export function related(product: Product, products: Product[], limit = 8): Product[] {
+  return sortProducts(products.filter((p) => p.sku !== product.sku && p.stock > 0 && p.categories.some((c) => product.categories.includes(c))), 'newest').slice(0, limit);
+}
+
+/** An empty box means no limit. */
+export function inPriceRange(price: number, min: string, max: string): boolean {
+  const low = Number(min);
+  const high = Number(max);
+  return (!min.trim() || !(low >= 0) || price >= low) && (!max.trim() || !(high >= 0) || price <= high);
+}
+
+/** The newest first, each item once. */
+export const addViewed = (list: string[], sku: string, limit = 12) => [sku, ...list.filter((s) => s !== sku)].slice(0, limit);
+
+export const savedStrings = (raw: string | null): string[] => {
+  try {
+    const value: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
+/** The checkout details a visitor asked this device to keep. */
+export function savedDetails(raw: string | null): Pick<Checkout, 'name' | 'phone' | 'email' | 'address'> | null {
+  try {
+    const value = JSON.parse(raw ?? 'null') as Record<string, unknown> | null;
+    if (!value || typeof value !== 'object') return null;
+    const get = (key: string) => (typeof value[key] === 'string' ? (value[key] as string) : '');
+    return { name: get('name'), phone: get('phone'), email: get('email'), address: get('address') };
+  } catch {
+    return null;
+  }
+}
