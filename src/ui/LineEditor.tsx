@@ -13,13 +13,16 @@ export function LineEditor({ line, editPrice = false, total, onChange, onRemove 
   const value = (n: number) => (Number.isNaN(n) ? '' : n);
   return (
     <li className="line">
-      <div className="row">
+      <div className="line-top">
         <strong>{line.name}</strong>
-        <button type="button" onClick={onRemove} aria-label={`Remove ${line.name}`}>Remove</button>
+        <span className="price">{amount(total ?? priceLine({ ...line, quantity: line.quantity || 0 }).total)}</span>
+        <button type="button" className="remove" onClick={onRemove} aria-label={`Remove ${line.name}`} title="Remove">×</button>
       </div>
-      <div className="fields">
-        <label>Quantity<input type="number" min="1" step="1" required value={value(line.quantity)} onChange={(e) => onChange({ ...line, quantity: e.target.valueAsNumber })} /></label>
-        {editPrice && <label>Price each<input type="number" min="0" step="0.01" required value={value(line.unitPrice)} onChange={(e) => onChange({ ...line, unitPrice: e.target.valueAsNumber })} /></label>}
+      <div className="line-fields">
+        <label>Qty<input type="number" min="1" step="1" required value={value(line.quantity)} onChange={(e) => onChange({ ...line, quantity: e.target.valueAsNumber })} /></label>
+        {editPrice
+          ? <label>Price<input type="number" min="0" step="0.01" required value={value(line.unitPrice)} onChange={(e) => onChange({ ...line, unitPrice: e.target.valueAsNumber })} /></label>
+          : <small className="muted">× {amount(line.unitPrice)}</small>}
         <label>
           Discount
           <select value={line.discountType} onChange={(e) => onChange({ ...line, discountType: e.target.value as DiscountType, discountValue: 0 })}>
@@ -29,10 +32,9 @@ export function LineEditor({ line, editPrice = false, total, onChange, onRemove 
           </select>
         </label>
         {line.discountType !== 'none' && (
-          <label>{line.discountType === 'fixed' ? 'Amount off' : 'Percent off'}<input type="number" min="0" step="0.01" max={line.discountType === 'percent' ? 100 : undefined} value={value(line.discountValue)} onChange={(e) => onChange({ ...line, discountValue: e.target.valueAsNumber })} /></label>
+          <input type="number" min="0" step="0.01" aria-label={line.discountType === 'fixed' ? 'Amount off' : 'Percent off'} max={line.discountType === 'percent' ? 100 : undefined} value={value(line.discountValue)} onChange={(e) => onChange({ ...line, discountValue: e.target.valueAsNumber })} />
         )}
       </div>
-      <span className="price">{amount(total ?? priceLine({ ...line, quantity: line.quantity || 0 }).total)}</span>
     </li>
   );
 }

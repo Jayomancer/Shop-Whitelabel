@@ -12,10 +12,13 @@ import { Receipt } from '../ui/Receipt';
 import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
 import { useLoad } from '../ui/use-load';
 import { useApp } from '../ui/app-context';
+import { readDevice, writeDevice } from '../ui/device';
 import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { ItemPicker } from './pos/ItemPicker';
 
 export const CART_KEY = 'pos-cart';
+/** How many items the sales screen can list at once. */
+const PAGE_SIZES = [12, 24, 48, 96];
 
 /** The cart survives switching tabs or refreshing, until the sale is saved or the user signs out. */
 function savedCart(): Line[] {
@@ -36,6 +39,11 @@ export function Pos() {
   const { data, error: loadError, reload } = useLoad(loadPos);
   const [cart, setCart] = useState<Line[]>(savedCart);
   const [query, setQuery] = useState('');
+  const [size, setSize] = useState(() => {
+    const kept = readDevice<number>('posSize', 24);
+    return PAGE_SIZES.includes(kept) ? kept : 24;
+  });
+  const [limit, setLimit] = useState(size);
   const [customer, setCustomer] = useState('');
   const [status, setStatus] = useState<SaleStatus>('Reserved');
   const [date, setDate] = useState(today);
@@ -65,7 +73,8 @@ export function Pos() {
   }, [cart]);
 
   const items = data?.items ?? [];
-  const shown = items.filter((i) => i.stock > 0 && matches(query, i.name, i.sku, i.category)).slice(0, 60);
+  const found = items.filter((i) => i.stock > 0 && matches(query, i.name, i.sku, i.category));
+  const shown = found.slice(0, limit);
   const totals = cartTotals(cart.map((l) => ({ ...l, quantity: l.quantity || 0 })));
 
   function add(item: Item) {
@@ -131,8 +140,11 @@ export function Pos() {
       <div className="pos">
         <section className="stack">
           <form className="filters" onSubmit={search}>
-            <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
             <button>Add</button>
+            <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('posSize', next); }}>
+              {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
+            </select>
             {flags.itempicker && <button type="button" disabled={!data} onClick={() => setPicking(true)}>View all items</button>}
           </form>
           {!data && !loadError && <p className="muted">Loading items…</p>}
@@ -149,6 +161,12 @@ export function Pos() {
               </li>
             ))}
           </ul>
+          {found.length > 0 && (
+            <div className="row">
+              <small className="muted">Showing {shown.length} of {found.length} in stock</small>
+              {found.length > shown.length && <button type="button" onClick={() => setLimit(limit + size)}>Show more</button>}
+            </div>
+          )}
         </section>
         <form id="cart" className="card" onSubmit={submit}>
           <h2>Cart</h2>
@@ -165,7 +183,7 @@ export function Pos() {
             </p>
           )}
           {!cart.length && <p className="muted">Select an item to start a sale.</p>}
-          <ul>
+          <ul className="cart-lines">
             {cart.map((line, index) => (
               <LineEditor key={line.sku} line={line} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => { setRemoved({ line, index }); setCart(cart.filter((_, i) => i !== index)); }} />
             ))}
@@ -182,7 +200,7 @@ export function Pos() {
             </label>
             <label>Date<input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
           </div>
-          <label>Notes<textarea rows={2} value={comments} onChange={(e) => setComments(e.target.value)} /></label>
+          <label>Notes<textarea rows={1} value={comments} onChange={(e) => setComments(e.target.value)} /></label>
           <dl>
             <dt>Subtotal</dt><dd>{amount(totals.subtotal)}</dd>
             <dt>Discount</dt><dd>{amount(totals.discount)}</dd>
