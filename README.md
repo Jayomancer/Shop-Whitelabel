@@ -10,10 +10,19 @@ A copy of the Jawnathan 2.0 app with the shop's identity moved into one file.
 
 Server features (online orders, alerts) also need `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in Vercel. Never put the secret key in `shop.config.js`.
 
-## Database: not set up yet
+## Database
 
-The app expects Jawnathan's full database (tables, functions, security rules and storage buckets). Only `trade-offers-migration.sql` is included.
-The smaller schema from the TypeScript version on `main` does **not** work with this app.
+Run these in the Supabase SQL Editor, in this order:
+
+1. `supabase/stage1-core.sql`
+2. `supabase/storage.sql`
+3. Create your login in Authentication > Users, put its email in `supabase/first-admin.sql`, then run it.
+
+Turn off new sign-ups in the Supabase Authentication settings. Sign in with the full email, or with a username that gets `usernameDomain` added.
+
+Stage 1 covers sign-in, inventory, POS, sales, customers, settings and feature switches. Expenses, reports, consignment, money and the online store are not set up yet; their feature switches start off.
+
+Test the database rules locally with `supabase/tests/run.sh` (needs PostgreSQL).
 
 ## Still to do for white label
 
