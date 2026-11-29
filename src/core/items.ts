@@ -40,3 +40,13 @@ export function itemProblem(item: Item): string {
   if (item.isConsigned && share !== null && !(share >= 0 && share <= 100)) return 'Consignor share must be from 0 to 100.';
   return '';
 }
+
+/** The next free number for a code type, e.g. "AB" gives AB-4 after AB-3. */
+export function nextTypeSku(type: string, existing: string[]): string {
+  const start = `${type}-`.toLowerCase();
+  const last = existing.reduce((max, sku) => {
+    const rest = sku.toLowerCase().startsWith(start) ? sku.slice(start.length) : '';
+    return /^\d+$/.test(rest) ? Math.max(max, Number(rest)) : max;
+  }, 0);
+  return `${type}-${last + 1}`;
+}

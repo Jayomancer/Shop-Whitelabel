@@ -14,6 +14,10 @@ export interface Workspace {
   email: string;
   flags: Flags;
   categories: string[];
+  /** The category chosen first for new items. */
+  usualCategory: string;
+  /** Optional item code prefixes the shop uses. */
+  skuTypes: string[];
 }
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
@@ -28,14 +32,18 @@ export async function loadWorkspace(userId: string, email: string): Promise<Work
   const [superadmins, flags, settings] = await Promise.all([
     supabase.from('app_superadmins').select('email').limit(1),
     supabase.from('app_feature_flags').select('key,enabled'),
-    supabase.from('settings').select('key,value').eq('key', 'invCategories'),
+    supabase.from('settings').select('key,value').in('key', ['invCategories', 'defaultInvCategory', 'skuTypes']),
   ]);
+  const saved = Object.fromEntries((check(settings) ?? []).map((r) => [r.key as string, r.value as string]));
+  const categories = parseList(saved.invCategories, shop.categories);
   return {
     role: staff.role as Role,
     isSuperadmin: (check(superadmins) ?? []).length > 0,
     email,
     flags: resolveFlags(check(flags) ?? []),
-    categories: parseList(check(settings)?.[0]?.value as string | undefined, shop.categories),
+    categories,
+    usualCategory: categories.includes(saved.defaultInvCategory ?? '') ? saved.defaultInvCategory! : (categories[0] ?? ''),
+    skuTypes: parseList(saved.skuTypes, []),
   };
 }
 
@@ -116,6 +124,44 @@ export async function updateItem(item: Item, previousStock: number): Promise<voi
 export async function deleteItem(sku: string): Promise<void> {
   const rows = check(await supabase.from('inventory').delete().eq('sku', sku).select('sku'));
   if (!rows?.length) throw new Error('The item was not deleted.');
+}
+
+/** Adds many items, in groups the database saves whole. */
+export async function createItems(items: Item[]): Promise<number> {
+  for (let from = 0; from < items.length; from += 200) {
+    const { error } = await supabase.from('inventory').insert(items.slice(from, from + 200).map(toRow));
+    if (error) {
+      const why = error.code === '23505' ? 'an item code was added by someone else' : error.message;
+      throw new Error(`${from} items were added, then it stopped: ${why}.`);
+    }
+  }
+  return items.length;
+}
+
+const COLUMN_OF = { name: 'name', category: 'category', costPrice: 'cost_price', price: 'price', stock: 'stock', isConsigned: 'is_consigned', supplierName: 'supplier_name', consignPercent: 'consign_percent' } as const;
+
+/** Changes only the given details, on one or many items. */
+export async function patchItems(skus: string[], values: Partial<Item>): Promise<void> {
+  const row: Record<string, unknown> = {};
+  for (const [key, column] of Object.entries(COLUMN_OF)) {
+    const value = values[key as keyof typeof COLUMN_OF];
+    if (value !== undefined) row[column] = value;
+  }
+  if (values.isConsigned === false) row.consign_percent = null;
+  if (!Object.keys(row).length) return;
+  for (let from = 0; from < skus.length; from += 100) {
+    const part = skus.slice(from, from + 100);
+    const saved = check(await supabase.from('inventory').update(row).in('sku', part).select('sku'));
+    if (saved?.length !== part.length) throw new Error('Some items were not changed. Reload and try again.');
+  }
+}
+
+export async function deleteItems(skus: string[]): Promise<void> {
+  for (let from = 0; from < skus.length; from += 100) {
+    const part = skus.slice(from, from + 100);
+    const gone = check(await supabase.from('inventory').delete().in('sku', part).select('sku'));
+    if (gone?.length !== part.length) throw new Error('Some items were not deleted. Reload and try again.');
+  }
 }
 
 const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };

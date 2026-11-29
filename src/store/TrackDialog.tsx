@@ -3,10 +3,11 @@ import shop from '@shop';
 import { errorText } from '../core/format';
 import { TRACK_STEPS, trackStep } from '../core/store';
 import { cancelOwnOrder, editOwnOrder, lookupOrder, trackOrder, type Changeable, type Tracked } from '../data/store';
+import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 
-export function TrackDialog({ changes, onClose }: { changes: boolean; onClose: () => void }) {
+export function TrackDialog({ changes, words: w, onClose }: { changes: boolean; words: Words; onClose: () => void }) {
   const [orderNo, setOrderNo] = useState('');
   const [phone, setPhone] = useState('');
   const [order, setOrder] = useState<Tracked | null>(null);
@@ -42,11 +43,11 @@ export function TrackDialog({ changes, onClose }: { changes: boolean; onClose: (
   }
 
   function cancel() {
-    if (!order || !window.confirm('Cancel this order?')) return;
+    if (!order || !window.confirm(w('ordermods', 'confirm'))) return;
     void run(async () => {
       await cancelOwnOrder(order.order_no, phone);
       await load();
-      setMessage({ text: 'Your order was cancelled.', bad: false });
+      setMessage({ text: w('ordermods', 'cancelled'), bad: false });
     });
   }
 
@@ -57,7 +58,7 @@ export function TrackDialog({ changes, onClose }: { changes: boolean; onClose: (
     void run(async () => {
       await editOwnOrder(order.order_no, phone, change.items.map((i) => ({ id: i.id, quantity: i.quantity })), change.address ?? '', change.notes ?? '');
       await load();
-      setMessage({ text: 'Your changes were saved.', bad: false });
+      setMessage({ text: w('ordermods', 'saved'), bad: false });
     });
   }
 
@@ -89,11 +90,15 @@ export function TrackDialog({ changes, onClose }: { changes: boolean; onClose: (
             )}
             <p className="total">Total: {amount(Number(order.total))}</p>
             {change?.can_change && !editing && (
-              <div className="row">
-                <button onClick={() => setEditing(true)}>Change order</button>
-                <button className="danger" disabled={busy} onClick={cancel}>Cancel order</button>
+              <div className="stack">
+                <div className="row">
+                  <button onClick={() => setEditing(true)}>{w('ordermods', 'edit')}</button>
+                  <button className="danger" disabled={busy} onClick={cancel}>{w('ordermods', 'cancel')}</button>
+                </div>
+                <p className="muted">{w('ordermods', 'hint')}</p>
               </div>
             )}
+            {changes && !cancelled && (change ? !change.can_change : order.status !== 'pending') && <p className="muted">{w('ordermods', 'locked')}</p>}
             {change?.can_change && editing && (
               <form className="stack" onSubmit={save}>
                 {change.items.map((item) => {

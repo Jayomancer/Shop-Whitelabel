@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import shop from '@shop';
 import { dayKey } from '../core/finance';
 import type { Item } from '../core/items';
-import { batchPayload, batchProblem, FACEBOOK_URL, liveRow, liveSettings, type LiveRow, type LiveSettings } from '../core/live';
+import { batchPayload, batchProblem, FACEBOOK_URL, isBlankRow, liveRow, liveSettings, type LiveRow, type LiveSettings } from '../core/live';
 import { groupInvoices, priceLine, today, toStoredDate, type DiscountType } from '../core/sales';
 import { listCustomerNames, listItems, listSales } from '../data/api';
 import { recordBatch, saveLiveSettings } from '../data/live';
@@ -13,6 +13,7 @@ import { amount } from '../ui/money';
 import { Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { BundleDialog } from './BundleDialog';
 
 const BATCH_KEY = 'live-batch';
 
@@ -60,6 +61,7 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
   const [date, setDate] = useState(today);
   const { busy, message, run } = useAction();
   const [saved, setSaved] = useState<string[]>([]);
+  const [bundling, setBundling] = useState(false);
 
   useEffect(() => {
     try {
@@ -95,6 +97,7 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
   }
 
   return (
+    <>
     <form className="stack" onSubmit={submit}>
       <label>Live date<input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <datalist id="live-items">{inStock.map((i) => <option key={i.sku} value={label(i)} />)}</datalist>
@@ -127,12 +130,27 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
       </ol>
       <div className="row">
         <button type="button" onClick={() => setRows([...rows, liveRow(rows.at(-1)?.liveCode)])}>Add row</button>
+        <button type="button" onClick={() => setBundling(true)}>Add bundle</button>
         <span className="total">Total {amount(total)}</span>
       </div>
       <Status message={message} />
       {saved.length > 0 && <p className="muted">Reserved invoices: {saved.join(', ')}. Mark them paid under Sales.</p>}
       <button className="accent" disabled={busy}>{busy ? 'Saving…' : 'Save batch'}</button>
     </form>
+    {bundling && (
+      <BundleDialog
+        items={inStock.filter((i) => !rows.some((r) => r.sku === i.sku))}
+        customers={customers}
+        liveCode={rows.at(-1)?.liveCode ?? ''}
+        onClose={() => setBundling(false)}
+        onAdd={(added) => {
+          // Empty rows make way for the bundle.
+          setRows([...rows.filter((r) => !isBlankRow(r)), ...added]);
+          setBundling(false);
+        }}
+      />
+    )}
+    </>
   );
 }
 

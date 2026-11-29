@@ -73,9 +73,10 @@ export function Design() {
         ? 'Publish these changes? Visitors see them right away, on the current live app too.'
         : 'The live page was changed somewhere else after you opened this screen. Publishing replaces those changes. Publish anyway?';
       if (!window.confirm(question)) return '';
-      await publishPage(config!, now, email, history);
+      const published = await publishPage(config!, now, email, history);
       if (history && draft) await discardDraft();
-      setBase(config);
+      setBase(published);
+      setConfig(published);
       return 'Published.';
     });
 

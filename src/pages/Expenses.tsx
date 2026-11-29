@@ -8,6 +8,8 @@ import { Banner } from '../ui/Banner';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 import { Status } from '../ui/Status';
+import { useApp } from '../ui/app-context';
+import { ManyExpenses } from './ManyExpenses';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 
@@ -32,6 +34,7 @@ interface Draft {
 const withValue = (list: string[], value: string) => (value && !list.includes(value) ? [...list, value] : list);
 
 export function Expenses() {
+  const { role } = useApp();
   const { data, error, reload } = useLoad(load);
   const { busy, message, run, clear } = useAction();
   const [month, setMonth] = useState(() => today().slice(0, 7));
@@ -97,6 +100,7 @@ export function Expenses() {
           </li>
         ))}
       </ul>
+      {data && role !== 'cashier' && <ManyExpenses reload={reload} />}
       {data && (
         <details className="card">
           <summary>Expense categories</summary>

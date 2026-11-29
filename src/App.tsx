@@ -103,7 +103,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} trade={state.flags.trade} live={state.flags.live} referrals={state.flags.referrals} staff />;
   }
 
-  // A screen shows when its feature is switched on. Settings is for admins.
+  // A screen shows when its feature is switched on. Cashiers see only their account under Settings.
   const pages = [
     { path: '/dashboard', label: 'Home', show: true, element: <Home /> },
     { path: '/pos', label: 'POS', show: state.flags.pos, element: <Pos /> },
@@ -119,7 +119,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/reports', label: 'Reports', show: state.role !== 'cashier' && state.flags.reports, element: <Reports /> },
     { path: '/money', label: 'Money', show: state.role !== 'cashier' && state.flags.money, element: <Money /> },
     { path: '/design', label: 'Page design', show: state.role !== 'cashier' && (state.flags.storefront || state.flags.landing), element: <Design /> },
-    { path: '/settings', label: 'Settings', show: state.role !== 'cashier', element: <Settings /> },
+    { path: '/settings', label: 'Settings', show: true, element: <Settings /> },
   ].filter((p) => p.show);
 
   return (

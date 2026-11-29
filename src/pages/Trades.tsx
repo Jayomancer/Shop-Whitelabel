@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import shop from '@shop';
 import { facebookLink, isRepeat, TRADE_STATUSES, tradeReplies, waitingDays, type Trade, type TradeStatus } from '../core/trade';
+import { words, type Words } from '../core/wording';
+import { loadPageConfig } from '../data/pages';
 import { deleteTrade, listTrades, photoLinks, updateTrade } from '../data/trade';
 import { Banner } from '../ui/Banner';
 import { Dialog } from '../ui/Dialog';
@@ -12,8 +14,13 @@ import { useLoad } from '../ui/use-load';
 const title = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const when = (value: string) => new Date(value).toLocaleString(shop.locale, { dateStyle: 'medium', timeStyle: 'short' });
 
+// Replies fall back to the standard wording if the page settings cannot be read.
+const loadSettings = () => loadPageConfig().catch(() => ({}));
+
 export function Trades() {
   const { data, error, reload } = useLoad(listTrades);
+  const page = useLoad(loadSettings);
+  const w = words(page.data ?? {}, shop.name);
   const [tab, setTab] = useState<TradeStatus | 'all'>('new');
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -54,12 +61,12 @@ export function Trades() {
           );
         })}
       </ul>
-      {selected && <Offer key={selected.id} trade={selected} reload={reload} onClose={() => setOpen(null)} />}
+      {selected && <Offer key={selected.id} words={w} trade={selected} reload={reload} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function Offer({ trade: t, reload, onClose }: { trade: Trade; reload: () => Promise<void>; onClose: () => void }) {
+function Offer({ trade: t, words: w, reload, onClose }: { trade: Trade; words: Words; reload: () => Promise<void>; onClose: () => void }) {
   const { busy, message, run } = useAction();
   const paths = (t.images ?? []).join('\n');
   const loadPhotos = useCallback(() => photoLinks(paths ? paths.split('\n') : []), [paths]);
@@ -118,11 +125,11 @@ function Offer({ trade: t, reload, onClose }: { trade: Trade; reload: () => Prom
           {value > 0 && <><dt>Difference</dt><dd>{amount(price - value)}</dd></>}
         </dl>
         <div className="row">
-          {phone && <span><a href={`tel:${phone}`}>{t.phone}</a> <a href={`sms:${phone}?body=${encodeURIComponent(tradeReplies(t, shop.name)[0]!.text)}`}>Send text</a></span>}
+          {phone && <span><a href={`tel:${phone}`}>{t.phone}</a> <a href={`sms:${phone}?body=${encodeURIComponent(tradeReplies(t, w)[0]!.text)}`}>Send text</a></span>}
           {t.facebook && (facebook ? <a href={facebook} target="_blank" rel="noopener noreferrer">Open Facebook</a> : <span>Facebook: {t.facebook}</span>)}
         </div>
         <div className="filters">
-          {tradeReplies(t, shop.name).map((r) => <button key={r.key} disabled={busy} onClick={() => void copy(r.key, r.text)}>Copy: {r.label}</button>)}
+          {tradeReplies(t, w).map((r) => <button key={r.key} disabled={busy} onClick={() => void copy(r.key, r.text)}>Copy: {r.label}</button>)}
         </div>
         <div className="fields">
           <label>Status

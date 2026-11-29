@@ -11,7 +11,7 @@ export const FEATURES = {
   expenses: { label: 'Expenses', step: 4, ready: true },
   reports: { label: 'Reports', step: 4, ready: true },
   consignment: { label: 'Consignment', step: 4, ready: true },
-  smarthints: { label: 'Smart hints', step: 4, ready: false },
+  smarthints: { label: 'Smart hints', step: 4, ready: true },
   storefront: { label: 'Online store', step: 3, ready: true },
   closedlogin: { label: 'Closed-store sign-in page', step: 3, ready: true },
   landing: { label: 'Landing page', step: 3, ready: true },

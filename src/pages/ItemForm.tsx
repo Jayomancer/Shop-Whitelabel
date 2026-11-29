@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
-import { CONDITIONS, itemProblem, MAX_PHOTOS, suggestSku, type Item } from '../core/items';
+import { itemHints } from '../core/hints';
+import { CONDITIONS, itemProblem, MAX_PHOTOS, nextTypeSku, suggestSku, type Item } from '../core/items';
 import { createItem, deleteItem, updateItem, uploadPhoto } from '../data/api';
+import { useApp } from '../ui/app-context';
 import { Dialog } from '../ui/Dialog';
+import { amount } from '../ui/money';
+import { Hints } from './Hints';
 
 interface Props {
   /** The item being edited, or null to add a new one. */
@@ -14,9 +18,12 @@ interface Props {
 }
 
 export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
+  const { flags, usualCategory, skuTypes } = useApp();
+  // Cost and price start empty, so nobody saves a 0 by accident.
   const [form, setForm] = useState<Item>(
-    () => item ?? { sku: '', name: '', category: categories[0] ?? '', costPrice: 0, price: 0, stock: 1, isConsigned: false, supplierName: '', consignPercent: null, description: '', condition: '', photos: [] },
+    () => item ?? { sku: '', name: '', category: usualCategory || (categories[0] ?? ''), costPrice: NaN, price: NaN, stock: 1, isConsigned: false, supplierName: '', consignPercent: null, description: '', condition: '', photos: [] },
   );
+  const [type, setType] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,6 +31,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
   const options = [...new Set([...categories, form.category])].filter(Boolean);
+  const hints = !item && flags.smarthints ? itemHints(form, items, options, amount) : [];
 
   async function run(action: () => Promise<string>) {
     setBusy(true);
@@ -73,6 +81,21 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
       <form className="stack" onSubmit={submit}>
         <label>Name<input required value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
         <div className="fields">
+          {!item && skuTypes.length > 0 && (
+            <label>
+              Code type
+              <select
+                value={type}
+                onChange={(e) => {
+                  setType(e.target.value);
+                  set('sku', e.target.value ? nextTypeSku(e.target.value, items.map((i) => i.sku)) : '');
+                }}
+              >
+                <option value="">Automatic</option>
+                {skuTypes.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </label>
+          )}
           <label>Item code<input value={form.sku} disabled={!!item} placeholder="Filled in if left empty" onChange={(e) => set('sku', e.target.value)} /></label>
           <label>
             Category
@@ -113,6 +136,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
             ))}
           </ul>
         )}
+        <Hints hints={hints} onUse={(values) => setForm((prev) => ({ ...prev, ...values }))} />
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
           <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button>

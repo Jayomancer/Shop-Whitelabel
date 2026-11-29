@@ -1,13 +1,19 @@
 import { useCallback, useState } from 'react';
+import { itemRows } from '../core/item-import';
 import { matches } from '../core/format';
 import type { Item } from '../core/items';
-import { listItems } from '../data/api';
+import { deleteItems, listItems, patchItems } from '../data/api';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
+import { downloadCsv } from '../ui/download';
 import { Labels } from '../ui/Labels';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
+import { Status } from '../ui/Status';
+import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { BulkChange } from './BulkChange';
+import { ImportDialog } from './ImportDialog';
 import { ItemForm } from './ItemForm';
 
 export function Inventory() {
@@ -19,9 +25,33 @@ export function Inventory() {
   const [labels, setLabels] = useState<{ item: Item; copies: number } | null>(null);
   const [message, setMessage] = useState('');
   const donePrinting = useCallback(() => setLabels(null), []);
+  const [importing, setImporting] = useState(false);
+  // null means not selecting.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [changing, setChanging] = useState(false);
+  const bulk = useAction();
 
   const all = [...new Set([...categories, ...(items ?? []).map((i) => i.category)])].filter(Boolean);
   const shown = (items ?? []).filter((i) => (!category || i.category === category) && matches(query, i.name, i.sku, i.category, i.supplierName));
+
+  // Only items that still exist count as selected.
+  const chosen = (picked ?? []).filter((sku) => items?.some((i) => i.sku === sku));
+  const toggle = (sku: string) => setPicked((all) => (all?.includes(sku) ? all.filter((s) => s !== sku) : [...(all ?? []), sku]));
+
+  async function runBulk(action: () => Promise<void>, done: string) {
+    setMessage('');
+    const ok = await bulk.run(action, done);
+    if (ok) {
+      setPicked(null);
+      setChanging(false);
+    }
+    await reload();
+  }
+
+  function removeChosen() {
+    if (!window.confirm(`Delete ${chosen.length} ${chosen.length === 1 ? 'item' : 'items'}? This cannot be undone. Past sales keep the names.`)) return;
+    void runBulk(() => deleteItems(chosen), `Deleted ${chosen.length}.`);
+  }
 
   function printLabels(item: Item) {
     const answer = window.prompt(`How many labels for ${item.name}?`, String(Math.max(1, Math.min(item.stock, 100))));
@@ -41,7 +71,21 @@ export function Inventory() {
           {all.map((c) => <option key={c}>{c}</option>)}
         </select>
         <button className="primary" disabled={!items} onClick={() => setEditing('new')}>Add item</button>
+        <button disabled={!items} onClick={() => setImporting(true)}>Import</button>
+        <button disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}>Download</button>
+        <button disabled={!shown.length} aria-pressed={!!picked} onClick={() => { bulk.clear(); setPicked(picked ? null : []); }}>{picked ? 'Stop selecting' : 'Select'}</button>
       </div>
+      {picked && (
+        <div className="filters card">
+          <strong>{chosen.length} selected</strong>
+          <button onClick={() => setPicked([...new Set([...chosen, ...shown.map((i) => i.sku)])])}>Select all shown ({shown.length})</button>
+          <button disabled={!chosen.length} onClick={() => setPicked([])}>Clear</button>
+          <span className="spacer" />
+          <button disabled={!chosen.length || bulk.busy} onClick={() => setChanging(true)}>Change details</button>
+          <button className="danger" disabled={!chosen.length || bulk.busy} onClick={removeChosen}>Delete</button>
+        </div>
+      )}
+      <Status message={changing ? null : bulk.message} />
       {message && <p className="success" role="status">{message}</p>}
       {error && <p className="error" role="alert">{error} <button onClick={() => void reload()}>Try again</button></p>}
       {!items && !error && <p className="muted">Loading items…</p>}
@@ -54,10 +98,14 @@ export function Inventory() {
             <small className="muted">{[item.sku, item.category, item.condition].filter(Boolean).join(', ')}</small>
             <span className="price">{amount(item.price)}</span>
             <small>{item.stock > 0 ? `${item.stock} in stock` : 'Out of stock'}</small>
-            <div className="actions">
-              <button onClick={() => setEditing(item)}>Edit</button>
-              {flags.barcodes && <button onClick={() => printLabels(item)}>Labels</button>}
-            </div>
+            {picked ? (
+              <label className="check"><input type="checkbox" checked={picked.includes(item.sku)} onChange={() => toggle(item.sku)} />Select</label>
+            ) : (
+              <div className="actions">
+                <button onClick={() => setEditing(item)}>Edit</button>
+                {flags.barcodes && <button onClick={() => printLabels(item)}>Labels</button>}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -75,6 +123,27 @@ export function Inventory() {
             setMessage(text);
             void reload();
           }}
+        />
+      )}
+      {changing && (
+        <BulkChange
+          count={chosen.length}
+          categories={all}
+          busy={bulk.busy}
+          message={bulk.message}
+          onClose={() => setChanging(false)}
+          onSave={(values) => void runBulk(() => patchItems(chosen, values), `Changed ${chosen.length}.`)}
+        />
+      )}
+      {importing && items && (
+        <ImportDialog
+          onClose={() => setImporting(false)}
+          onDone={(text) => {
+            setImporting(false);
+            setMessage(text);
+            void reload();
+          }}
+          onFailed={() => void reload()}
         />
       )}
       {labels && <Print onDone={donePrinting}><Labels {...labels} /></Print>}

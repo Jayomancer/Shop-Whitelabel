@@ -11,6 +11,17 @@ export const num = (v: unknown, fallback: number, min: number, max: number): num
   const n = Number(v);
   return v !== '' && v != null && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
 };
+/**
+ * Live selling, wording and payment details have their own screens, so publishing an older page design
+ * never changes them back.
+ */
+export function keepOwnScreens(design: Json, current: Json): Json {
+  const next = { ...design };
+  for (const key of ['live', 'copy']) if (key in current) next[key] = current[key];
+  const payment = obj(current.shop).payment;
+  if (payment !== undefined) next.shop = { ...obj(design.shop), payment };
+  return next;
+}
 /** Only web links are ever used as links or pictures. */
 export const link = (v: unknown): string => (typeof v === 'string' && /^https?:\/\/\S+$/i.test(v.trim()) ? v.trim() : '');
 export const color = (v: unknown, fallback: string): string => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : fallback);

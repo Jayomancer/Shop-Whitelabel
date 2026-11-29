@@ -9,6 +9,7 @@ import { LineEditor } from '../ui/LineEditor';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
 import { Receipt } from '../ui/Receipt';
+import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
 import { useLoad } from '../ui/use-load';
 
 export const CART_KEY = 'pos-cart';
@@ -39,7 +40,7 @@ export function Pos() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState<Invoice | null>(null);
+  const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   useEffect(() => {
@@ -97,7 +98,8 @@ export function Pos() {
 
   async function print(invoiceNo: string) {
     try {
-      setReceipt(groupInvoices(await listSales()).find((i) => i.invoiceNo === invoiceNo) ?? null);
+      const invoice = groupInvoices(await listSales()).find((i) => i.invoiceNo === invoiceNo);
+      if (invoice) setReceipt({ invoice, info: await loadReceiptInfo(invoice.customerName) });
     } catch (e) {
       setError(errorText(e));
     }
@@ -169,7 +171,7 @@ export function Pos() {
           View cart ({cart.length}), {amount(totals.total)}
         </button>
       )}
-      {receipt && <Print onDone={donePrinting}><Receipt invoice={receipt} /></Print>}
+      {receipt && <Print onDone={donePrinting}><Receipt {...receipt} /></Print>}
     </>
   );
 }

@@ -1,16 +1,26 @@
 import shop from '@shop';
+import { tidyDisclaimer } from '../core/payment';
 import type { Invoice } from '../core/sales';
+import type { ReceiptInfo } from '../data/settings';
 import { amount } from './money';
 
-export function Receipt({ invoice }: { invoice: Invoice }) {
+const joined = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join(' • ');
+
+export function Receipt({ invoice, info }: { invoice: Invoice; info?: ReceiptInfo | null }) {
+  const business = info ? joined(info.phone, info.address) : '';
+  const customer = info ? joined(info.customer.phone, info.customer.address) : '';
+  // Payment details only matter while the order is still unpaid.
+  const unpaid = invoice.status === 'Reserved' ? info : null;
   return (
     <div className="receipt">
       <img src={shop.logo} alt="" />
       <h1>{shop.name}</h1>
+      {business && <p>{business}</p>}
       <p>
         Invoice {invoice.invoiceNo}<br />
         {new Date(invoice.date).toLocaleDateString(shop.locale)}<br />
         Customer: {invoice.customerName}<br />
+        {customer && <>{customer}<br /></>}
         Status: {invoice.status}
       </p>
       <table>
@@ -29,6 +39,15 @@ export function Receipt({ invoice }: { invoice: Invoice }) {
       </table>
       <p className="total">Total: {amount(invoice.total)}</p>
       {invoice.comments && <p>{invoice.comments}</p>}
+      {unpaid && unpaid.methods.length > 0 && (
+        <p>
+          <strong>Payment</strong>
+          {unpaid.methods.map((m, i) => (
+            <span key={i}><br />{[m.label, [m.name, m.number].filter(Boolean).join(' ')].filter(Boolean).join(' - ')}</span>
+          ))}
+        </p>
+      )}
+      {unpaid && unpaid.disclaimer.trim() && <p className="disclaimer">{tidyDisclaimer(unpaid.disclaimer)}</p>}
     </div>
   );
 }

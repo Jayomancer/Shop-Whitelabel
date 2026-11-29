@@ -1,6 +1,7 @@
 import shop from '@shop';
 import type { Consignment, Contribution, Customer, Expense, Fund, Movement } from '../core/finance';
 import { parseList } from '../core/format';
+import { today, toStoredDate } from '../core/sales';
 import { supabase } from './supabase';
 
 type Result<T> = { data: T; error: { message: string } | null };
@@ -58,6 +59,14 @@ const expenseRow = (e: NewExpense) => ({ date: e.date, category: e.category, des
 export async function saveExpense(expense: NewExpense, id: number | null): Promise<void> {
   if (id === null) check(await supabase.from('expenses').insert(expenseRow(expense)));
   else changed(await supabase.from('expenses').update(expenseRow(expense)).eq('id', id).select('id'));
+}
+
+/** Adds several expenses at once, dated now, as cash. The database saves all or none. */
+export async function addExpenses(rows: { description: string; amount: number }[], autoApply: boolean): Promise<void> {
+  const saved = await readSettings(['defaultExpCategory']);
+  const category = saved.defaultExpCategory || 'Other Operating Expense';
+  const date = toStoredDate(today());
+  check(await supabase.from('expenses').insert(rows.map((r) => expenseRow({ ...r, date, category, paymentMethod: 'Cash', autoApply }))));
 }
 
 export async function deleteExpense(id: number): Promise<void> {

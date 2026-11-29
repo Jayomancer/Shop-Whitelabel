@@ -25,14 +25,17 @@ Never copy the code for a new shop.
 | Step | Content | State |
 | --- | --- | --- |
 | 1 | Shop settings, branding, feature switches, numbered database updates, sign-in, inventory list (view only) | Done |
-| 2 | Inventory editing and photos, POS, sales, receipts, barcode labels. Not yet: bulk actions, CSV import and export, bundles | Done, being tested |
+| 2 | Inventory editing and photos, POS, sales, receipts, barcode labels. (bulk actions, CSV and bundles came in 4c) | Done, being tested |
 | 3a | Online store, checkout, order tracking and changes, wishlist, closed-store page, Orders screen, server functions (`api/`) | Done, being tested |
-| 3b | Landing page, page designer with preview, drafts and earlier versions, visit counts, custom store sections, announcements, footer. Not yet: custom wording, store color presets, payment info, live page | Done, being tested |
+| 3b | Landing page, page designer with preview, drafts and earlier versions, visit counts, custom store sections, announcements, footer. (wording, color presets, payment info and live page came later) | Done, being tested |
 | 4a | Customers, expenses, monthly reports, money tracker | Done, being tested |
-| 4b | Consignment, referrals, trade offers, live selling | Done |
-| 4c | Admin settings, smart hints, remaining extras (bulk actions, CSV, bundles, wording, color presets, payment info) | Next |
+| 4b | Consignment, referrals, trade offers, live selling | Done, being tested |
+| 4c | Admin settings, smart hints, remaining extras (bulk actions, CSV, bundles, wording, color presets, payment info) | Done, being tested |
+| 5 | This version replaces the old app on the main address | Waiting for approval |
 
-The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same `maxcyn` database.
+Not moved from the old app: home dashboard, Books & Sales (beta), Tax (BIR), usage meter, new-order alerts inside the app, team login management, Excel (.xlsx) import, menu reordering.
+
+The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same database.
 
 ## Rules for new work
 

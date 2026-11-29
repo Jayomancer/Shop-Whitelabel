@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
 import type { Product } from '../core/store';
 import { notifyMe } from '../data/store';
+import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 import { TradeForm } from './TradeForm';
@@ -16,9 +17,10 @@ interface Props {
   onSave: () => void;
   onAdd: () => void;
   onClose: () => void;
+  words: Words;
 }
 
-export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, onSave, onAdd, onClose }: Props) {
+export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, onSave, onAdd, onClose, words: w }: Props) {
   const [photo, setPhoto] = useState(0);
   const [contact, setContact] = useState('');
   const [trap, setTrap] = useState('');
@@ -26,13 +28,14 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
   const [busy, setBusy] = useState(false);
   const soldOut = product.stock <= 0;
   const [offering, setOffering] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   async function askForNotice(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
       const result = await notifyMe(product.sku, contact, trap);
-      setMessage({ text: result.inStock ? 'Good news: it is already back in stock. Refresh the page.' : 'Saved. We will tell you when it is back.', bad: false });
+      setMessage({ text: result.inStock ? 'Good news: it is already back in stock. Refresh the page.' : w('wishlist', 'nok'), bad: false });
     } catch (err) {
       setMessage({ text: errorText(err), bad: true });
     }
@@ -71,16 +74,18 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
         {product.description && <p className="description">{product.description}</p>}
         <div className="row">
           {!soldOut && <button className="accent" disabled={inCart >= product.stock} onClick={onAdd}>{inCart >= product.stock ? 'All in your cart' : inCart ? `Add another (${inCart} in cart)` : 'Add to cart'}</button>}
-          {wishlist && <button aria-pressed={saved} onClick={onSave}>{saved ? '♥ Saved' : '♡ Save'}</button>}
+          {wishlist && <button aria-pressed={saved} onClick={onSave}>{saved ? w('wishlist', 'saved') : w('wishlist', 'save')}</button>}
           <button onClick={() => void share()}>Share</button>
-          {trade && <button aria-expanded={offering} onClick={() => setOffering(!offering)}>Offer a trade</button>}
+          {trade && <button aria-expanded={offering} onClick={() => setOffering(!offering)}>{w('trade', 'btn')}</button>}
         </div>
-        {offering && <TradeForm product={product} messenger={messenger} />}
-        {soldOut && wishlist && (
-          <form className="stack" onSubmit={askForNotice}>
-            <label>Tell me when it is back (email or mobile number)<input required maxLength={160} value={contact} onChange={(e) => setContact(e.target.value)} /></label>
+        {offering && <TradeForm product={product} messenger={messenger} words={w} />}
+        {soldOut && wishlist && !asking && <button className="primary" onClick={() => setAsking(true)}>{w('wishlist', 'notify')}</button>}
+        {soldOut && wishlist && asking && (
+          <form className="entry stack" onSubmit={askForNotice}>
+            <h3>{w('wishlist', 'ntitle')}</h3>
+            <label>{w('wishlist', 'nintro')}<input required maxLength={160} placeholder="Email or mobile number" value={contact} onChange={(e) => setContact(e.target.value)} /></label>
             <input className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} />
-            <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Tell me'}</button>
+            <button className="primary" disabled={busy}>{busy ? 'Saving…' : w('wishlist', 'nbtn')}</button>
           </form>
         )}
         {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}

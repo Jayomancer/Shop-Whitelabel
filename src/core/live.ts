@@ -64,6 +64,26 @@ export function batchPayload(rows: LiveRow[], items: Item[]) {
   });
 }
 
+/** Shares a bundle price over the items by their list prices, to the exact cent. */
+export function splitPrice(total: number, weights: number[]): number[] {
+  const cents = Math.round(total * 100);
+  const sum = weights.reduce((a, w) => a + Math.max(0, w), 0);
+  const exact = weights.map((w) => (sum > 0 ? (cents * Math.max(0, w)) / sum : cents / weights.length));
+  const shares = exact.map(Math.floor);
+  // The cents left over go to the largest remainders.
+  const left = cents - shares.reduce((a, s) => a + s, 0);
+  exact.map((v, i) => [v - shares[i]!, i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, left).forEach(([, i]) => shares[i]!++);
+  return shares.map((s) => s / 100);
+}
+
+/** One row per item of a bundle, each with its share of the price. */
+export function bundleRows(items: Item[], total: number, who: Pick<LiveRow, 'customer' | 'liveCode' | 'secondMiner'>): LiveRow[] {
+  const prices = splitPrice(total, items.map((i) => Number(i.price)));
+  return items.map((item, i) => ({ ...liveRow(), ...who, sku: item.sku, itemName: item.name, price: prices[i]! }));
+}
+
+export const isBlankRow = (r: LiveRow) => !used(r);
+
 export const FACEBOOK_URL = /^https:\/\/((www|web|m)\.)?(facebook\.com|fb\.watch|fb\.com)\//i;
 
 export interface LiveSettings {

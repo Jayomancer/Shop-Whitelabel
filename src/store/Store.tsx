@@ -14,6 +14,9 @@ import { ProductDialog } from './ProductDialog';
 import { Picks, ProductList } from './ProductList';
 import { useReferral } from './use-referral';
 import { StoreCart } from './StoreCart';
+import { storePayment } from '../core/payment';
+import { presetStyle } from '../core/presets';
+import { words } from '../core/wording';
 import { TrackDialog } from './TrackDialog';
 
 // The same saved cart as the current store, so a visitor keeps it after the switch.
@@ -60,6 +63,7 @@ interface Props {
 export function Store({ wishlist, changes, trade = false, live = false, referrals = false, staff, preview }: Props) {
   const { data: published } = useLoad(loadSettings);
   const config = preview ?? published ?? {};
+  const w = words(config, shop.name);
   const catalog = obj(config.catalog);
   const landingOn = obj(config.landing).enabled === true;
   const banner = obj(config.banner);
@@ -118,7 +122,7 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
   const add = (p: Product) => setCart((c) => setQuantity(c, p, (c.find((r) => r.sku === p.sku)?.quantity ?? 0) + 1));
 
   return (
-    <div className="shopfront">
+    <div className="shopfront" style={presetStyle(config)}>
       <Announcements items={announcements(config)} />
       <header>
         <div className="brand">
@@ -149,11 +153,11 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
             <option value="high">Price: high to low</option>
             <option value="name">Name</option>
           </select>
-          {wishlist && <button aria-pressed={savedOnly} className={savedOnly ? 'primary' : ''} onClick={() => setSavedOnly(!savedOnly)}>♥ Saved ({saved.length})</button>}
+          {wishlist && <button aria-pressed={savedOnly} className={savedOnly ? 'primary' : ''} onClick={() => setSavedOnly(!savedOnly)}>♥ {w('wishlist', 'list')} ({saved.length})</button>}
         </div>
         {error && <p className="error" role="alert">We could not load the products. <button onClick={() => void reload()}>Try again</button></p>}
         {!products && !error && <p className="muted">Loading products…</p>}
-        {products && !shown.length && <p className="muted">No products match.</p>}
+        {products && !shown.length && <p className="muted">{savedOnly && !saved.length ? w('wishlist', 'empty') : 'No products match.'}</p>}
         {!filtering && referrer && referrer.skus.length > 0 && <Picks name={referrer.name} products={(products ?? []).filter((p) => p.stock > 0 && referrer.skus.includes(p.sku))} onOpen={show} />}
         {layout.map((section, index) => {
           const key = text(section.id, String(index));
@@ -190,6 +194,7 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
           product={open}
           inCart={cart.find((r) => r.sku === open.sku)?.quantity ?? 0}
           wishlist={wishlist}
+          words={w}
           trade={trade}
           messenger={link(obj(obj(config.landing).contact).messenger)}
           saved={saved.includes(open.sku)}
@@ -200,8 +205,8 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
       )}
       {count > 0 && !panel && <button className="primary floating-cart" onClick={() => { show(null); setPanel('cart'); }}>View cart ({count}), {amount(lines.reduce((s, l) => s + l.total, 0))}</button>}
       {live && !panel && !preview && <LiveButton config={config} />}
-      {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} onClose={() => setPanel(null)} />}
-      {panel === 'track' && <TrackDialog changes={changes} onClose={() => setPanel(null)} />}
+      {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} words={w} payment={storePayment(config)} onTrack={() => setPanel('track')} onClose={() => setPanel(null)} />}
+      {panel === 'track' && <TrackDialog words={w} changes={changes} onClose={() => setPanel(null)} />}
     </div>
   );
 }

@@ -3,7 +3,9 @@ import shop from '@shop';
 import { matches } from '../core/format';
 import type { Item } from '../core/items';
 import { linkStats, refCode, referralCsv, referralMessage, rewardState, rewardWarning, slowSkus, suggestCode, type ReferralLink } from '../core/referrals';
+import { words } from '../core/wording';
 import { listItems, listSales } from '../data/api';
+import { loadPageConfig } from '../data/pages';
 import { deletePayout, deleteReferral, loadReferrals, recordPayout, saveReferral, setReferralActive } from '../data/referrals';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
@@ -15,10 +17,10 @@ import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 
 async function load() {
-  const [referrals, items, sales] = await Promise.all([loadReferrals(), listItems(), listSales()]);
+  const [referrals, items, sales, config] = await Promise.all([loadReferrals(), listItems(), listSales(), loadPageConfig().catch(() => ({}))]);
   const added = new Map(referrals.added.map((a) => [a.sku, a.createdAt]));
   const slow = slowSkus(items.map((i) => ({ sku: i.sku, stock: i.stock, createdAt: added.get(i.sku) ?? '' })), sales, Date.now());
-  return { ...referrals, inventory: items, slow };
+  return { ...referrals, inventory: items, slow, words: words(config, shop.name) };
 }
 
 const linkUrl = (code: string) => `${location.origin}/?ref=${code}`;
@@ -104,7 +106,7 @@ export function Referrals() {
                 <code className="link">{linkUrl(link.code)}</code>
                 <div className="filters">
                   <button onClick={() => copy(linkUrl(link.code), 'Link copied.')}>Copy link</button>
-                  <button onClick={() => copy(referralMessage(link.name, shop.name, linkUrl(link.code)), 'Message copied.')}>Copy message</button>
+                  <button onClick={() => copy(referralMessage(link.name, linkUrl(link.code), data.words), 'Message copied.')}>Copy message</button>
                   <button onClick={() => { clear(); setDetail(link.id); }}>Orders and payouts</button>
                   <button onClick={() => edit(link)}>Edit</button>
                   <button disabled={busy} onClick={() => void act(() => setReferralActive(link.id, !link.active), link.active ? 'Link turned off.' : 'Link turned on.')}>{link.active ? 'Turn off' : 'Turn on'}</button>

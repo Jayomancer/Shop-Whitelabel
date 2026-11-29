@@ -2,12 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
 import type { Product } from '../core/store';
 import { tradeProblem } from '../core/trade';
+import type { Words } from '../core/wording';
 import { submitTrade } from '../data/store';
 import { shrinkImage } from '../ui/shrink-image';
 
 let lastSent = 0;
 
-export function TradeForm({ product, messenger }: { product: Product; messenger: string }) {
+export function TradeForm({ product, messenger, words: w }: { product: Product; messenger: string; words: Words }) {
   const [fields, setFields] = useState({ name: '', phone: '', facebook: '', offer: '', value: '' });
   const [images, setImages] = useState<string[]>([]);
   const [trap, setTrap] = useState('');
@@ -59,10 +60,18 @@ export function TradeForm({ product, messenger }: { product: Product; messenger:
     }
   }
 
-  if (sent) return <p className="success" role="status">Your offer was sent. We will contact you soon.</p>;
+  if (sent) {
+    return (
+      <div className="entry stack" role="status">
+        <h3>{w('trade', 'okTitle')}</h3>
+        <p>{w('trade', 'okBody', { name: fields.name.trim() })}</p>
+      </div>
+    );
+  }
   return (
     <form className="entry stack" onSubmit={submit}>
-      <h3>Offer a trade</h3>
+      <h3>{w('trade', 'title')}</h3>
+      <p>{w('trade', 'intro')}</p>
       <label>Your name<input required maxLength={80} value={fields.name} onChange={(e) => set('name', e.target.value)} /></label>
       <div className="fields">
         <label>Phone<input type="tel" maxLength={30} value={fields.phone} onChange={(e) => set('phone', e.target.value)} /></label>
@@ -83,10 +92,13 @@ export function TradeForm({ product, messenger }: { product: Product; messenger:
       )}
       <input className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} />
       {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
-      <div className="row">
-        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : 'Send offer'}</button>
-        {messenger && <button type="button" onClick={() => void openMessenger()}>Use Messenger instead</button>}
-      </div>
+      <button className="primary" disabled={busy}>{busy ? 'Please wait…' : w('trade', 'send')}</button>
+      {messenger && (
+        <>
+          <p className="muted">{w('trade', 'or')}</p>
+          <button type="button" onClick={() => void openMessenger()}>{w('trade', 'msgr')}</button>
+        </>
+      )}
     </form>
   );
 }

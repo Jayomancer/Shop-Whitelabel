@@ -1,5 +1,6 @@
 /** Trade offers: a visitor offers something in exchange for an item. */
 import { link } from './page';
+import type { Words } from './wording';
 
 export const TRADE_STATUSES = ['new', 'contacted', 'accepted', 'completed', 'declined', 'archived'] as const;
 export type TradeStatus = (typeof TRADE_STATUSES)[number];
@@ -63,11 +64,7 @@ export function facebookLink(value: string | null): string {
   return /^https:\/\/((www|web|m)\.)?(facebook\.com|fb\.com|m\.me)\//i.test(url) ? url : '';
 }
 
-export function tradeReplies(t: Trade, shopName: string): { key: string; label: string; text: string }[] {
-  const item = t.itemName || t.sku;
-  return [
-    { key: 'hello', label: 'First message', text: `Hi ${t.name}! This is ${shopName}. Thanks for offering a trade for ${item}. Can you tell us more about what you have?` },
-    { key: 'accept', label: 'Accept', text: `Hi ${t.name}! Good news, we can trade for ${item}. Let us know when you can meet or send it, and we will arrange the rest.` },
-    { key: 'decline', label: 'Decline', text: `Hi ${t.name}, thanks for the offer on ${item}. We cannot take this trade right now, but you are welcome to offer something else anytime.` },
-  ];
+export function tradeReplies(t: Trade, words: Words): { key: string; label: string; text: string }[] {
+  const values = { name: t.name || 'there', item: t.itemName || t.sku };
+  return ([['hello', 'First message'], ['accept', 'Accept'], ['decline', 'Decline']] as const).map(([key, label]) => ({ key, label, text: words('tradereply', key, values) }));
 }

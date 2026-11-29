@@ -2,7 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
 import { cartLines, checkoutProblem, setQuantity, type CartRow, type Checkout, type Product } from '../core/store';
 import { listProducts, submitOrder } from '../data/store';
+import type { StorePayment } from '../core/payment';
+import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
+import { PayInfo } from './PayInfo';
 import { referralCode } from './use-referral';
 import { amount } from '../ui/money';
 
@@ -28,9 +31,12 @@ interface Props {
   onCart: (cart: CartRow[]) => void;
   onProducts: (products: Product[]) => void;
   onClose: () => void;
+  words: Words;
+  payment: StorePayment;
+  onTrack: () => void;
 }
 
-export function StoreCart({ cart, products, onCart, onProducts, onClose }: Props) {
+export function StoreCart({ cart, products, onCart, onProducts, onClose, words: w, payment, onTrack }: Props) {
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
   const [details, setDetails] = useState(EMPTY);
   const [trap, setTrap] = useState('');
@@ -68,12 +74,15 @@ export function StoreCart({ cart, products, onCart, onProducts, onClose }: Props
 
   if (sent) {
     return (
-      <Dialog title="Order sent" onClose={onClose}>
+      <Dialog title={w('sent', 'title')} onClose={onClose}>
         <div className="stack">
-          <p>Thank you. We received your order and will contact you to confirm it. No payment has been collected.</p>
+          <p>{w('sent', 'body')}</p>
           <p className="total">Order number: {sent}</p>
-          <p className="muted">Save this number. Use Track order with your phone number to check on it.</p>
-          <button className="primary" onClick={() => void navigator.clipboard?.writeText(sent)}>Copy order number</button>
+          <button onClick={() => void navigator.clipboard?.writeText(sent)}>Copy order number</button>
+          <PayInfo payment={payment} sent />
+          <p className="muted">Save your order number. Use Track order with your phone number to check on it.</p>
+          <button onClick={onTrack}>Track my order</button>
+          <button className="primary" onClick={onClose}>{w('sent', 'button')}</button>
         </div>
       </Dialog>
     );
@@ -120,6 +129,15 @@ export function StoreCart({ cart, products, onCart, onProducts, onClose }: Props
             ))}
           </ul>
           <p className="total">Total: {amount(total)}</p>
+          <PayInfo payment={payment} sent={false} />
+          <section>
+            <h3>{w('how', 'title')}</h3>
+            <ol>
+              <li>{w('how', 's1')}</li>
+              <li>{w('how', 's2')}</li>
+              <li>{w('how', 's3')}</li>
+            </ol>
+          </section>
           <p className="muted">This sends an order request. No payment is collected now.</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">

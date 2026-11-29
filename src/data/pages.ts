@@ -1,5 +1,5 @@
 import type { Json } from '../core/page';
-import { obj } from '../core/page';
+import { keepOwnScreens, obj } from '../core/page';
 import { supabase } from './supabase';
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }): T {
@@ -37,9 +37,8 @@ export async function discardDraft(): Promise<void> {
 }
 
 /** Makes the settings live. With history on, the version being replaced is kept first. */
-export async function publishPage(design: Json, replaced: Json, email: string, keepHistory: boolean): Promise<void> {
-  // Live selling has its own screen, so an older design never switches it back.
-  const config = 'live' in replaced ? { ...design, live: replaced.live } : design;
+export async function publishPage(design: Json, replaced: Json, email: string, keepHistory: boolean): Promise<Json> {
+  const config = keepOwnScreens(design, replaced);
   if (keepHistory && Object.keys(replaced).length) {
     check(await supabase.from('store_page_versions').insert({ kind: 'history', config: replaced, note: 'Before a publish', created_by: email }));
   }
@@ -48,6 +47,7 @@ export async function publishPage(design: Json, replaced: Json, email: string, k
     const old = check(await supabase.from('store_page_versions').select('id').eq('kind', 'history').order('created_at', { ascending: false }).range(25, 200));
     if (old?.length) await supabase.from('store_page_versions').delete().in('id', old.map((r) => r.id));
   }
+  return config;
 }
 
 /** Anonymous visit counts. Failures are ignored: they must never disturb a visitor. */

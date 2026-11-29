@@ -1,4 +1,5 @@
 /** Referral links: what each referrer is waiting for, has earned and has been paid. */
+import type { Words } from './wording';
 import { dayKey } from './finance';
 import { money } from './sales';
 
@@ -112,8 +113,7 @@ export function slowSkus(items: { sku: string; stock: number; createdAt: string 
   return items.filter((i) => i.stock > 0 && now - (latest.get(i.sku) ?? (new Date(i.createdAt).getTime() || now)) >= 2 * MONTH).map((i) => i.sku);
 }
 
-export const referralMessage = (name: string, shopName: string, url: string) =>
-  `Hi ${name}! Here is your personal ${shopName} link: ${url}  Share it with friends. When orders from your picks are delivered, you earn your reward.`;
+export const referralMessage = (name: string, url: string, words: Words) => words('refshare', 'msg', { name, link: url });
 
 export function referralCsv(links: ReferralLink[], conversions: Conversion[], orders: OrderState[]): (string | number)[][] {
   const names = new Map(links.map((l) => [l.id, l.name]));

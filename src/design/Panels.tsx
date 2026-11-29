@@ -1,3 +1,4 @@
+import { presetOf, STORE_PRESETS } from '../core/presets';
 import { color, DEFAULT_STORE_SECTIONS, LANDING_TYPES, list, obj, POLICIES, setIn, STORE_TYPES, TEMPLATES, type Field, type Json } from '../core/page';
 import { FieldEditor, Sections } from './Fields';
 
@@ -84,6 +85,16 @@ export function StorePanel(props: Props) {
   const saved = list(config.sections);
   return (
     <div className="stack">
+      <details className="card">
+        <summary>Store colors</summary>
+        <label>
+          Color set
+          <select value={presetOf(config)} onChange={(e) => onChange(setIn(config, ['shop', 'theme', 'preset'], e.target.value))}>
+            {Object.entries(STORE_PRESETS).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}
+          </select>
+        </label>
+        <p className="muted">Only the online store changes color.</p>
+      </details>
       <Group {...props} open title="Top banner" path={['banner']} fields={[field('title', 'Heading', 'text', 80), field('subtitle', 'Line under it', 'text', 200)]} />
       <details className="card" open>
         <summary>Sections</summary>

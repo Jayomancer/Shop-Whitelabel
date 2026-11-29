@@ -4,6 +4,7 @@ import shop from '@shop';
 import { landingReady, link, obj, wantsShop, type Json } from '../core/page';
 import { loadPageConfig } from '../data/pages';
 import { loadPublicFlags } from '../data/store';
+import { words } from '../core/wording';
 import { Login } from '../pages/Login';
 import { useLoad } from '../ui/use-load';
 import { LandingPage } from './LandingPage';
@@ -31,14 +32,15 @@ export function PublicSite() {
   if (flags.storefront) return <Store wishlist={flags.wishlist} changes={flags.ordermods} trade={flags.trade} live={flags.live} referrals={flags.referrals} staff={false} />;
   if (flags.closedlogin) return <Login />;
   const messenger = link(obj(obj(config.landing).contact).messenger);
+  const w = words(config, shop.name);
   return (
     <main className="signin">
       <div className="card narrow">
         <img src={shop.logo} alt="" />
-        <h1>Our online store is taking a short break</h1>
-        <p>Online ordering is paused right now. Message us and we will gladly help you.</p>
-        {messenger && <a href={messenger} target="_blank" rel="noopener noreferrer">Message us</a>}
-        {landing && <Link to="/">Back to the home page</Link>}
+        <h1><span aria-hidden="true">{w('closed', 'emoji')} </span>{w('closed', 'title')}</h1>
+        <p>{w('closed', 'body')}</p>
+        {messenger && <a href={messenger} target="_blank" rel="noopener noreferrer">{w('closed', 'button')}</a>}
+        {landing && <Link to="/">{w('closed', 'home')}</Link>}
         <Link to="/login">Staff sign in</Link>
       </div>
     </main>

@@ -7,6 +7,7 @@ import { Banner } from '../ui/Banner';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
 import { Receipt } from '../ui/Receipt';
+import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
 import { useLoad } from '../ui/use-load';
 import { InvoiceDialog } from './InvoiceDialog';
 
@@ -21,7 +22,7 @@ export function Sales() {
   const [status, setStatus] = useState('');
   const [limit, setLimit] = useState(50);
   const [selected, setSelected] = useState<Invoice | null>(null);
-  const [receipt, setReceipt] = useState<Invoice | null>(null);
+  const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState('');
   const donePrinting = useCallback(() => setReceipt(null), []);
@@ -83,7 +84,8 @@ export function Sales() {
           items={data.items}
           onClose={() => setSelected(null)}
           onPrint={() => {
-            setReceipt(selected);
+            const invoice = selected;
+            void loadReceiptInfo(invoice.customerName).then((info) => setReceipt({ invoice, info }));
             setSelected(null);
           }}
           onSaved={(text) => {
@@ -93,7 +95,7 @@ export function Sales() {
           }}
         />
       )}
-      {receipt && <Print onDone={donePrinting}><Receipt invoice={receipt} /></Print>}
+      {receipt && <Print onDone={donePrinting}><Receipt {...receipt} /></Print>}
     </>
   );
 }
