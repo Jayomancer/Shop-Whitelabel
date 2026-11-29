@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /pos
+Disallow: /POS
+Disallow: /inventory
+Disallow: /sales
+Disallow: /expenses
+Disallow: /money
+Disallow: /customers
+Disallow: /reports
+Disallow: /consignment
+Disallow: /settings
+Disallow: /store-builder
+Disallow: /landing-builder
+Disallow: /referrals
+Disallow: /trade-offers
+Disallow: /books
+Disallow: /live
+
+Sitemap: __SITE_URL__/sitemap.xml
