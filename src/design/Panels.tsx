@@ -131,7 +131,7 @@ export function StorePanel(props: Props) {
           <FieldEditor field={field('pageSize', 'Products per page (8 to 96)', 'number', 96, { min: 8 })} value={obj(config.catalog).pageSize} categories={categories} onChange={(v) => onChange(setIn(config, ['catalog', 'pageSize'], v))} />
         </div>
       </details>
-      <Group {...props} title="Business details in the footer" path={['legal']} fields={[field('name', 'Business name', 'text', 120), field('address', 'Address', 'text', 200), field('hours', 'Opening hours', 'text', 200), field('phone', 'Phone', 'text', 40), field('email', 'Email', 'text', 100), field('dti', 'DTI number', 'text', 60), field('messenger', 'Messenger link', 'link', 600), field('facebook', 'Facebook link', 'link', 600), field('instagram', 'Instagram link', 'link', 600)]} />
+      <Group {...props} title="Business details in the footer" path={['legal']} fields={[field('name', 'Business name', 'text', 120), field('address', 'Address', 'text', 200), field('hours', 'Opening hours', 'text', 200), field('phone', 'Phone', 'text', 40), field('email', 'Email', 'text', 100), field('dti', 'DTI number', 'text', 60), field('messenger', 'Messenger link', 'link', 600), field('facebook', 'Facebook link', 'link', 600), field('instagram', 'Instagram link', 'link', 600), field('dtiCertUrl', 'Business certificate picture (DTI), shown as a link', 'image'), field('birBadgeUrl', 'BIR registration seal picture, shown as a link', 'image')]} />
       <Group {...props} title="Shop policies" path={['legal', 'policies']} fields={POLICIES.map(([key, label]) => field(key, label, 'long', 4000))} />
     </div>
   );

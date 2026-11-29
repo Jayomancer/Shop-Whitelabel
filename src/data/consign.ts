@@ -43,6 +43,32 @@ export async function resetSettlement(row: ConsignRow): Promise<void> {
   check(await supabase.from('sales').update({ consign_remitted: row.remitted }).eq('id', row.sale.id));
 }
 
+/** Items with a supplier name, and the saved split for each consignor. */
+export async function loadConsignors() {
+  const items: { supplierName: string; consigned: boolean; sku: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const rows = check(await supabase.from('inventory').select('sku,supplierName:supplier_name,consigned:is_consigned').not('supplier_name', 'is', null).order('sku').range(from, from + 999)) ?? [];
+    items.push(...rows.map((r) => ({ sku: String(r.sku), supplierName: String(r.supplierName ?? ''), consigned: !!r.consigned })));
+    if (rows.length < 1000) break;
+  }
+  const saved = check(await supabase.from('settings').select('value').eq('key', 'consignorDefaults').maybeSingle());
+  let defaults: Record<string, number> = {};
+  try {
+    const value: unknown = JSON.parse(saved?.value ?? '{}');
+    if (value && typeof value === 'object') defaults = value as Record<string, number>;
+  } catch {
+    /* An unreadable setting counts as empty. */
+  }
+  return { items, defaults };
+}
+
+/** Puts the new name on every item that had the old one. */
+export async function renameSupplier(skus: string[], name: string): Promise<void> {
+  for (let i = 0; i < skus.length; i += 200) {
+    check(await supabase.from('inventory').update({ supplier_name: name }).in('sku', skus.slice(i, i + 200)));
+  }
+}
+
 export async function saveConsignorDefaults(defaults: Record<string, number>): Promise<void> {
   check(await supabase.from('settings').upsert({ key: 'consignorDefaults', value: JSON.stringify(defaults) }, { onConflict: 'key' }));
 }

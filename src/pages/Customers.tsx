@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import shop from '@shop';
 import { CUSTOMER_FILTERS, customerMatches, customerOverview, dialNumber, statsFor, type CustomerFilter } from '../core/expenses-view';
+import { customerRows } from '../core/exports';
 import { customerKey, customerStats, type Customer } from '../core/finance';
 import { matches } from '../core/format';
 import { groupInvoices, type Invoice } from '../core/sales';
 import { listSales } from '../data/api';
 import { deleteCustomer, listCustomers, saveCustomer } from '../data/finance';
+import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
 import { Dialog } from '../ui/Dialog';
+import { downloadCsv } from '../ui/download';
 import { amount } from '../ui/money';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
@@ -24,6 +27,7 @@ const SORTS = { name: 'Name', paid: 'Highest spending', unpaid: 'Highest unpaid'
 const day = (value: string) => new Date(value).toLocaleDateString(shop.locale);
 
 export function Customers() {
+  const { flags } = useApp();
   const { data, error, reload } = useLoad(load);
   const { busy, message, run, clear } = useAction();
   const [query, setQuery] = useState('');
@@ -78,6 +82,7 @@ export function Customers() {
         <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
           {Object.entries(SORTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
+        {flags.exports && <button disabled={!shown.length} onClick={() => downloadCsv('customers', customerRows(shown, data!.stats))}>Download</button>}
         <button className="primary" onClick={() => setOpen({ original: null, draft: EMPTY })}>Add customer</button>
       </div>
       <Status message={open ? null : message} error={error} loading={!data} onRetry={reload} />

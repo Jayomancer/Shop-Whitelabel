@@ -3,16 +3,23 @@ import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
 import { Account } from './settings/Account';
 import { Categories } from './settings/Categories';
+import { Consignors } from './settings/Consignors';
 import { Payments } from './settings/Payments';
 import { ShopTab } from './settings/ShopTab';
+import { UsageCard } from './settings/Usage';
 import { Wording } from './settings/Wording';
 
 export function Settings() {
-  const { role } = useApp();
+  const { role, flags } = useApp();
   // Cashiers only manage their own sign-in.
   const tabs = role === 'cashier'
     ? ([['account', 'My account']] as const)
-    : ([['shop', 'Shop'], ['payments', 'Receipts and payment'], ['categories', 'Categories'], ['wording', 'Wording'], ['account', 'My account']] as const);
+    : ([
+        ['shop', 'Shop'], ['payments', 'Receipts and payment'], ['categories', 'Categories'], ['wording', 'Wording'],
+        ...(flags.consignment && flags.consignors ? [['consignors', 'Consignors'] as const] : []),
+        ...(flags.usagemeter ? [['usage', 'Space used'] as const] : []),
+        ['account', 'My account'],
+      ] as const);
   const [tab, setTab] = useState<string>(tabs[0][0]);
   return (
     <>
@@ -26,6 +33,8 @@ export function Settings() {
       {tab === 'payments' && <Payments />}
       {tab === 'categories' && <Categories />}
       {tab === 'wording' && <Wording />}
+      {tab === 'consignors' && <Consignors />}
+      {tab === 'usage' && <UsageCard />}
       {tab === 'account' && <Account />}
     </>
   );

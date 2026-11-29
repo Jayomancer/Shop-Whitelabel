@@ -1,10 +1,13 @@
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import shop from '@shop';
+import { salesRows } from '../core/exports';
 import { errorText, matches } from '../core/format';
 import { groupInvoices, isOpen, SALE_STATUSES, type Invoice, type SaleStatus } from '../core/sales';
 import { listItems, listSales, setSaleStatus } from '../data/api';
+import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
+import { downloadCsv } from '../ui/download';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
 import { Receipt } from '../ui/Receipt';
@@ -18,6 +21,7 @@ async function loadSales() {
 }
 
 export function Sales() {
+  const { flags, role } = useApp();
   const { data, error: loadError, reload } = useLoad(loadSales);
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
@@ -60,6 +64,7 @@ export function Sales() {
           <option value="unpaid">Not yet paid</option>
           {SALE_STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
+        {flags.exports && <button disabled={!shown.length} onClick={() => downloadCsv('sales', salesRows(shown, role !== 'cashier'))}>Download</button>}
       </div>
       {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
       {loadError && <p className="error" role="alert">{loadError} <button onClick={() => void reload()}>Try again</button></p>}
