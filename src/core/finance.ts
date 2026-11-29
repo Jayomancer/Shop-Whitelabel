@@ -220,7 +220,7 @@ export function moneySummary(movements: Movement[], funds: Fund[], contributions
     const held = fund.account || savingsAccount;
     const total = sum(mine);
     if (total) account(held).protected = money(account(held).protected + total);
-    return { ...fund, account: held, total, thisMonth: sum(mine.filter((c) => c.date.startsWith(month))) };
+    return { ...fund, account: held, usual: !fund.account, total, thisMonth: sum(mine.filter((c) => c.date.startsWith(month))) };
   });
   const list = [...rows.values()];
   const total = money(list.reduce((n, r) => n + r.balance, 0));

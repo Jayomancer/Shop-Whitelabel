@@ -1,6 +1,7 @@
 import shop from '@shop';
 import type { Consignment, Contribution, Customer, Expense, Fund, Movement } from '../core/finance';
 import { parseList } from '../core/format';
+import { readMoneyConfig, type MoneyConfig } from '../core/money-config';
 import { today, toStoredDate } from '../core/sales';
 import { supabase } from './supabase';
 
@@ -132,7 +133,29 @@ export async function loadMoney() {
         .order('occurred_at', { ascending: false }).order('id').range(a, b),
     ),
   ]);
-  return { movements, funds, contributions };
+  const config = readMoneyConfig(parseJson((await readSettings(['money_config'])).money_config), shop.money.accounts);
+  return { movements, funds, contributions, config };
+}
+
+/** Reads the newest saved choices first, so a change made on another device is not lost. */
+export async function saveMoneyConfig(change: (config: MoneyConfig) => MoneyConfig): Promise<void> {
+  const raw = parseJson((await readSettings(['money_config'])).money_config);
+  const next = { ...(raw as object | null), ...change(readMoneyConfig(raw, shop.money.accounts)) };
+  check(await supabase.from('settings').upsert({ key: 'money_config', value: JSON.stringify(next) }));
+}
+
+/** Old records get the new name first, then the list. Running it again finishes a change that stopped halfway. */
+export async function renameAccount(from: string, to: string, wasUsualSavings: boolean): Promise<void> {
+  check(await supabase.from('cash_transactions').update({ account: to }).eq('account', from));
+  check(await supabase.from('money_savings_funds').update({ held_in_account: to }).eq('held_in_account', from));
+  // Funds with no account of their own follow the usual savings account, so they move with it.
+  if (wasUsualSavings) check(await supabase.from('money_savings_funds').update({ held_in_account: to }).is('held_in_account', null));
+  await saveMoneyConfig((c) => ({ ...c, accounts: c.accounts.map((a) => (a === from ? to : a)) }));
+}
+
+export async function renameCategory(from: string, to: string): Promise<void> {
+  check(await supabase.from('cash_transactions').update({ category: to }).eq('category', from));
+  await saveMoneyConfig((c) => ({ ...c, cats: c.cats.map((x) => (x === from ? to : x)) }));
 }
 
 export type NewMovement = Omit<Movement, 'id'>;

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import shop from '@shop';
-import { customerKey, customerStats, type Customer, type CustomerStats } from '../core/finance';
+import { CUSTOMER_FILTERS, customerMatches, customerOverview, dialNumber, statsFor, type CustomerFilter } from '../core/expenses-view';
+import { customerKey, customerStats, type Customer } from '../core/finance';
 import { matches } from '../core/format';
 import { groupInvoices, type Invoice } from '../core/sales';
 import { listSales } from '../data/api';
@@ -8,7 +9,7 @@ import { deleteCustomer, listCustomers, saveCustomer } from '../data/finance';
 import { Banner } from '../ui/Banner';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
-import { Status } from '../ui/Status';
+import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 
@@ -19,7 +20,6 @@ async function load() {
 }
 
 const EMPTY: Customer = { name: '', phone: '', email: '', address: '', notes: '' };
-const NOTHING: CustomerStats = { orders: 0, paid: 0, unpaid: 0, last: '' };
 const SORTS = { name: 'Name', paid: 'Highest spending', unpaid: 'Highest unpaid', orders: 'Most orders', last: 'Latest purchase' } as const;
 const day = (value: string) => new Date(value).toLocaleDateString(shop.locale);
 
@@ -31,9 +31,11 @@ export function Customers() {
   const [limit, setLimit] = useState(50);
   const [open, setOpen] = useState<{ original: string | null; draft: Customer } | null>(null);
 
-  const stats = (c: Customer) => data?.stats.get(customerKey(c.name)) ?? NOTHING;
+  const [filter, setFilter] = useState<CustomerFilter>('all');
+  const stats = (c: Customer) => statsFor(data?.stats ?? new Map(), c);
+  const overview = data && customerOverview(data.customers, data.stats);
   const shown = (data?.customers ?? [])
-    .filter((c) => matches(query, c.name, c.phone, c.email))
+    .filter((c) => matches(query, c.name, c.phone, c.email) && customerMatches(filter, stats(c)))
     .sort((a, b) =>
       sort === 'name' ? a.name.localeCompare(b.name) : sort === 'last' ? stats(b).last.localeCompare(stats(a).last) : stats(b)[sort] - stats(a)[sort],
     );
@@ -55,6 +57,22 @@ export function Customers() {
   return (
     <>
       <Banner title="Customers">{data ? `${data.customers.length} saved` : 'People who buy from you'}</Banner>
+      {overview && (
+        <div className="grid stats">
+          <Stat label="Customers" value={String(overview.counts.all)} note={`${overview.counts.repeat} repeat ${overview.counts.repeat === 1 ? 'buyer' : 'buyers'}`} />
+          <Stat label="Unpaid balances" value={amount(overview.owed)} note={`${overview.counts.unpaid} ${overview.counts.unpaid === 1 ? 'customer still owes' : 'customers still owe'}`} />
+          <Stat label="Top customer" value={overview.top?.name ?? 'None yet'} note={overview.top ? `${amount(overview.top.paid)} paid in total` : 'No paid orders yet'} />
+        </div>
+      )}
+      {overview && (
+        <div className="filters" role="group" aria-label="Show">
+          {(Object.keys(CUSTOMER_FILTERS) as CustomerFilter[]).map((f) => (
+            <button key={f} className={filter === f ? 'primary' : ''} aria-pressed={filter === f} onClick={() => { setFilter(f); setLimit(50); }}>
+              {CUSTOMER_FILTERS[f]} ({overview.counts[f]})
+            </button>
+          ))}
+        </div>
+      )}
       <div className="filters">
         <input type="search" aria-label="Search customers" placeholder="Search name, phone or email" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
@@ -63,7 +81,7 @@ export function Customers() {
         <button className="primary" onClick={() => setOpen({ original: null, draft: EMPTY })}>Add customer</button>
       </div>
       <Status message={open ? null : message} error={error} loading={!data} onRetry={reload} />
-      {data && !shown.length && <p className="muted">{data.customers.length ? 'No customers match your search.' : 'No customers yet. They are added when you save a sale.'}</p>}
+      {data && !shown.length && <p className="muted">{data.customers.length ? 'No customers match your search or filter.' : 'No customers yet. They are added when you save a sale.'}</p>}
       <ul className="stack">
         {shown.slice(0, limit).map((c) => {
           const s = stats(c);
@@ -71,7 +89,12 @@ export function Customers() {
             <li className="card invoice" key={c.name}>
               <div>
                 <strong>{c.name}</strong>
-                <small className="muted">{[c.phone, c.email].filter(Boolean).join(', ') || 'No contact details'}</small>
+                <small className="muted">
+                  {dialNumber(c.phone) ? <a href={`tel:${dialNumber(c.phone)}`}>{c.phone}</a> : c.phone}
+                  {c.phone && c.email && ', '}
+                  {c.email}
+                  {!c.phone && !c.email && 'No contact details'}
+                </small>
                 <small>{s.orders} {s.orders === 1 ? 'order' : 'orders'}{s.last && `, last on ${day(s.last)}`}</small>
               </div>
               {s.unpaid > 0 && <span className="tag ready">{amount(s.unpaid)} unpaid</span>}

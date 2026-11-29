@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import shop from '@shop';
-import { MONEY_IN, MONEY_OUT, moneySummary, transferNote, transferText, type Movement } from '../core/finance';
+import { moneySummary, transferNote, transferText, type Movement } from '../core/finance';
+import { categoriesFor, usualSavings } from '../core/money-config';
 import { today } from '../core/sales';
 import { addContribution, addFund, addMovements, deleteContribution, deleteMovement, loadMoney, saveFundTarget, updateMovements } from '../data/finance';
 import { Banner } from '../ui/Banner';
@@ -9,8 +10,8 @@ import { amount } from '../ui/money';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { Customize } from './money/Customize';
 
-const { accounts, savingsAccount } = shop.money;
 const day = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(shop.locale);
 
 type Open =
@@ -40,7 +41,10 @@ export function Money() {
   const { busy, message, run, clear } = useAction();
   const [open, setOpen] = useState<Open | null>(null);
   const [limit, setLimit] = useState(50);
-  const summary = data && moneySummary(data.movements, data.funds, data.contributions, accounts, savingsAccount, today().slice(0, 7));
+  const [customizing, setCustomizing] = useState(false);
+  const accounts = data?.config.accounts ?? [];
+  const usual = data ? usualSavings(accounts, shop.money.savingsAccount) : '';
+  const summary = data && moneySummary(data.movements, data.funds, data.contributions, accounts, usual, today().slice(0, 7));
   const names = summary?.accounts.map((a) => a.name) ?? accounts;
 
   async function save(action: () => Promise<void>, done: string) {
@@ -97,7 +101,7 @@ export function Money() {
       <>
         <div className="fields"><AmountField value={open.old?.amount} /><DateField value={open.old?.date} /></div>
         <Choice label={open.type === 'in' ? 'Put into' : 'Taken from'} name="account" options={names} value={open.old?.account} />
-        <Choice label="Category" name="category" options={open.type === 'in' ? MONEY_IN : MONEY_OUT} value={open.old?.category} />
+        <Choice label="Category" name="category" options={categoriesFor(open.type, data!.config.cats)} value={open.old?.category} />
         <Note value={open.old?.description} />
       </>
     );
@@ -131,8 +135,9 @@ export function Money() {
         <button className="primary" disabled={!data} onClick={() => setOpen({ kind: 'movement', type: 'in' })}>Money in</button>
         <button disabled={!data} onClick={() => setOpen({ kind: 'movement', type: 'out' })}>Money out</button>
         <button disabled={!data} onClick={() => setOpen({ kind: 'transfer' })}>Move between accounts</button>
+        <button disabled={!data} onClick={() => setCustomizing(true)}>Accounts and categories</button>
       </div>
-      <Status message={open ? null : message} error={error} loading={!data} onRetry={reload} />
+      <Status message={open || customizing ? null : message} error={error} loading={!data} onRetry={reload} />
       {data && summary && (
         <>
           <div className="grid">
@@ -197,6 +202,11 @@ export function Money() {
             {data.movements.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
           </section>
         </>
+      )}
+      {customizing && data && summary && (
+        <Dialog title="Accounts and categories" onClose={() => setCustomizing(false)}>
+          <Customize config={data.config} movements={data.movements} funds={summary.savings} taken={names} usual={usual} reload={reload} />
+        </Dialog>
       )}
       {open && (
         <Dialog title={title} onClose={() => { clear(); setOpen(null); }}>

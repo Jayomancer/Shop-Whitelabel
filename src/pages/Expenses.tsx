@@ -1,23 +1,22 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import shop from '@shop';
-import { dayKey, type Expense } from '../core/finance';
+import { byCategory, profitCards } from '../core/expenses-view';
+import { dayKey, previousMonth, type Expense } from '../core/finance';
 import { matches } from '../core/format';
-import { today, toStoredDate } from '../core/sales';
-import { deleteExpense, listExpenses, loadExpenseChoices, saveExpense, saveExpenseCategories } from '../data/finance';
+import { stockTotals } from '../core/inventory-view';
+import { groupInvoices, today, toStoredDate } from '../core/sales';
+import { listItems, listSales } from '../data/api';
+import { deleteExpense, listExpenses, loadConsignment, loadExpenseChoices, saveExpense, saveExpenseCategories } from '../data/finance';
 import { Banner } from '../ui/Banner';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 import { Status } from '../ui/Status';
 import { useApp } from '../ui/app-context';
 import { ManyExpenses } from './ManyExpenses';
+import { ProfitCards } from './expenses/ProfitCards';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
-
-async function load() {
-  const [expenses, choices] = await Promise.all([listExpenses(), loadExpenseChoices()]);
-  return { expenses, choices };
-}
 
 interface Draft {
   id: number | null;
@@ -35,7 +34,19 @@ interface Draft {
 const withValue = (list: string[], value: string) => (value && !list.includes(value) ? [...list, value] : list);
 
 export function Expenses() {
-  const { role } = useApp();
+  const { role, flags } = useApp();
+  // Profit is for managers, and needs sales to be switched on.
+  const profit = role !== 'cashier' && flags.sales;
+  const load = useCallback(async () => {
+    const [expenses, choices, sales, items, consignment] = await Promise.all([
+      listExpenses(),
+      loadExpenseChoices(),
+      profit ? listSales() : [],
+      profit && flags.inventory ? listItems() : [],
+      profit && flags.consignment ? loadConsignment() : { settlements: [], items: [], defaults: {} },
+    ]);
+    return { expenses, choices, invoices: groupInvoices(sales), stock: stockTotals(items).cost, consignment };
+  }, [profit, flags]);
   const { data, error, reload } = useLoad(load);
   const { busy, message, run, clear } = useAction();
   const [month, setMonth] = useState(() => today().slice(0, 7));
@@ -43,8 +54,19 @@ export function Expenses() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [newCategory, setNewCategory] = useState('');
 
-  const shown = (data?.expenses ?? []).filter((e) => dayKey(e.date).startsWith(month) && matches(query, e.description, e.category, e.paymentMethod));
+  const [category, setCategory] = useState('');
+  const [limit, setLimit] = useState(50);
+
+  // An empty month means all time.
+  const inMonth = (data?.expenses ?? []).filter((e) => dayKey(e.date).startsWith(month));
+  const categories = byCategory(inMonth).map((c) => c.name);
+  const chosen = categories.includes(category) ? category : '';
+  const shown = inMonth.filter((e) => (!chosen || (e.category || 'Other') === chosen) && matches(query, e.description, e.category, e.paymentMethod));
   const total = shown.reduce((sum, e) => sum + Number(e.amount), 0);
+  const split = byCategory(shown);
+  const thisMonth = today().slice(0, 7);
+  const periods = [['This month', thisMonth], ['Last month', previousMonth(thisMonth)], ['All time', '']] as const;
+  const periodName = month ? new Date(`${month}-01T12:00:00`).toLocaleDateString(shop.locale, { month: 'long', year: 'numeric' }) : 'All time';
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
   const [params, setParams] = useSearchParams();
 
@@ -90,15 +112,40 @@ export function Expenses() {
   return (
     <>
       <Banner title="Expenses">{data ? `${amount(total)} in this view` : 'What the business spends'}</Banner>
+      <div className="filters" role="group" aria-label="Period">
+        {periods.map(([label, value]) => (
+          <button key={label} className={month === value ? 'primary' : ''} aria-pressed={month === value} onClick={() => { setMonth(value); setLimit(50); }}>{label}</button>
+        ))}
+        <input type="month" aria-label="Month" value={month} onChange={(e) => { setMonth(e.target.value); setLimit(50); }} />
+      </div>
+      {data && profit && <ProfitCards period={periodName} cards={profitCards(data.invoices, data.expenses, month, data.consignment)} stock={flags.inventory ? data.stock : null} consignment={flags.consignment} />}
       <div className="filters">
-        <input type="month" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value || today().slice(0, 7))} />
         <input type="search" aria-label="Search expenses" placeholder="Search expenses" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select aria-label="Category" value={chosen} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c}>{c}</option>)}
+        </select>
         <button className="primary" disabled={!data} onClick={() => start()}>Add expense</button>
       </div>
       <Status message={draft ? null : message} error={error} loading={!data} onRetry={reload} />
-      {data && !shown.length && <p className="muted">No expenses for this month{query && ' that match your search'}.</p>}
+      {split.length > 1 && (
+        <section className="card">
+          <h2>Where the money went</h2>
+          <ul className="stack">
+            {split.slice(0, 5).map((c) => (
+              <li className="row share" key={c.name}>
+                <span>{c.name}</span>
+                <span>{amount(c.total)} <small className="muted">{Math.round((c.total / total) * 100)}%</small></span>
+                <progress aria-label={`${c.name} share of spending`} max={total} value={c.total} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data && !shown.length && <p className="muted">{data.expenses.length ? 'No expenses match these filters.' : 'No expenses yet.'}</p>}
+      {shown.length > 0 && <p className="muted">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}, {amount(total)}</p>}
       <ul className="stack">
-        {shown.map((e) => (
+        {shown.slice(0, limit).map((e) => (
           <li className="card invoice" key={e.id}>
             <div>
               <strong>{e.description || e.category}</strong>
@@ -109,6 +156,7 @@ export function Expenses() {
           </li>
         ))}
       </ul>
+      {shown.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
       {data && role !== 'cashier' && <ManyExpenses reload={reload} />}
       {data && (
         <details className="card">
