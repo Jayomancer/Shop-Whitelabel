@@ -24,7 +24,7 @@ export function Home() {
               ))}
               {step === 4 && (
                 <li>
-                  <span>Consignment, admin</span>
+                  <span>Admin settings and extras</span>
                   <span className="tag">Not moved yet</span>
                 </li>
               )}

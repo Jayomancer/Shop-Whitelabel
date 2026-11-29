@@ -3,6 +3,7 @@ import { errorText } from '../core/format';
 import { cartLines, checkoutProblem, setQuantity, type CartRow, type Checkout, type Product } from '../core/store';
 import { listProducts, submitOrder } from '../data/store';
 import { Dialog } from '../ui/Dialog';
+import { referralCode } from './use-referral';
 import { amount } from '../ui/money';
 
 const EMPTY: Checkout = { name: '', phone: '', email: '', address: '', notes: '' };
@@ -18,14 +19,6 @@ function orderKey(): string {
     return next;
   } catch {
     return crypto.randomUUID();
-  }
-}
-
-function referralCode(): string {
-  try {
-    return localStorage.getItem('shop_referral') ?? '';
-  } catch {
-    return '';
   }
 }
 

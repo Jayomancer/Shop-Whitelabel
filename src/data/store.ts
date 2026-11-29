@@ -2,6 +2,7 @@
 import { resolveFlags, type Flags } from '../core/features';
 import { categoryList, plainText, type CartRow, type Checkout, type Product } from '../core/store';
 import { photoList } from '../core/items';
+import type { TradeSubmission } from '../core/trade';
 import { supabase } from './supabase';
 
 export async function loadPublicFlags(): Promise<Flags> {
@@ -48,6 +49,15 @@ export const submitOrder = (details: Checkout, items: CartRow[], key: string, ho
   post<{ order_no: string; total: number }>('/api/submit-order', { ...details, items, honeypot, idempotency_key: key, referral_code: referral });
 
 export const notifyMe = (sku: string, contact: string, honeypot: string) => post<{ ok: true; inStock?: boolean }>('/api/notify-me', { sku, contact, honeypot });
+
+export const submitTrade = (offer: TradeSubmission) => post<{ ok: true }>('/api/submit-trade', offer);
+
+/** The referrer behind a code, or null when the code is unknown or switched off. */
+export async function referralLink(code: string): Promise<{ name: string; skus: string[] } | null> {
+  const { data, error } = await supabase.rpc('get_referral_link', { p_code: code });
+  if (error) throw new Error(error.message);
+  return data as { name: string; skus: string[] } | null;
+}
 
 export interface Tracked {
   found: boolean;

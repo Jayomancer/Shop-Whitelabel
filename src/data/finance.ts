@@ -99,7 +99,7 @@ export async function saveExpenseCategories(categories: string[]): Promise<void>
 export async function loadConsignment(): Promise<Consignment> {
   const [settlements, items, saved] = await Promise.all([
     readAll<Consignment['settlements'][number]>((a, b) =>
-      supabase.from('consignment_settlements').select('saleId:sale_id,type:settlement_type,value:settlement_value').order('id').range(a, b),
+      supabase.from('consignment_settlements').select('saleId:sale_id,type:settlement_type,value:settlement_value,status').order('id').range(a, b),
     ),
     readAll<Consignment['items'][number]>((a, b) =>
       supabase.from('inventory').select('sku,consignPercent:consign_percent,supplierName:supplier_name').eq('is_consigned', true).order('sku').range(a, b),

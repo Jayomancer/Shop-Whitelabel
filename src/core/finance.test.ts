@@ -11,8 +11,9 @@ const row = (extra: Partial<SaleRow>): SaleRow => ({
 describe('consignment cost', () => {
   it('uses the item cost for own stock', () => expect(lineCost(row({}), none)).toBe(60));
   it('uses the share saved on the sale', () => expect(lineCost(row({ isConsigned: true, consignorPercent: 80 }), none)).toBe(80));
+  it('owes the fixed capital when no share was agreed', () => expect(lineCost(row({ isConsigned: true }), none)).toBe(60));
   it('falls back to the item, then the consignor, then 70', () => {
-    const sold = row({ isConsigned: true });
+    const sold = row({ isConsigned: true, totalCost: 0 });
     expect(lineCost(sold, { ...none, items: [{ sku: 'A', consignPercent: 50, supplierName: 'Jo' }] })).toBe(50);
     expect(lineCost(sold, { ...none, items: [{ sku: 'A', consignPercent: null, supplierName: 'Jo' }], defaults: { Jo: 65 } })).toBe(65);
     expect(lineCost(sold, none)).toBe(70);

@@ -37,7 +37,9 @@ export async function discardDraft(): Promise<void> {
 }
 
 /** Makes the settings live. With history on, the version being replaced is kept first. */
-export async function publishPage(config: Json, replaced: Json, email: string, keepHistory: boolean): Promise<void> {
+export async function publishPage(design: Json, replaced: Json, email: string, keepHistory: boolean): Promise<void> {
+  // Live selling has its own screen, so an older design never switches it back.
+  const config = 'live' in replaced ? { ...design, live: replaced.live } : design;
   if (keepHistory && Object.keys(replaced).length) {
     check(await supabase.from('store_page_versions').insert({ kind: 'history', config: replaced, note: 'Before a publish', created_by: email }));
   }

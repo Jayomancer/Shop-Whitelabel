@@ -4,24 +4,28 @@ import type { Product } from '../core/store';
 import { notifyMe } from '../data/store';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
+import { TradeForm } from './TradeForm';
 
 interface Props {
   product: Product;
   inCart: number;
   wishlist: boolean;
   saved: boolean;
+  trade: boolean;
+  messenger: string;
   onSave: () => void;
   onAdd: () => void;
   onClose: () => void;
 }
 
-export function ProductDialog({ product, inCart, wishlist, saved, onSave, onAdd, onClose }: Props) {
+export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, onSave, onAdd, onClose }: Props) {
   const [photo, setPhoto] = useState(0);
   const [contact, setContact] = useState('');
   const [trap, setTrap] = useState('');
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const soldOut = product.stock <= 0;
+  const [offering, setOffering] = useState(false);
 
   async function askForNotice(e: FormEvent) {
     e.preventDefault();
@@ -69,7 +73,9 @@ export function ProductDialog({ product, inCart, wishlist, saved, onSave, onAdd,
           {!soldOut && <button className="accent" disabled={inCart >= product.stock} onClick={onAdd}>{inCart >= product.stock ? 'All in your cart' : inCart ? `Add another (${inCart} in cart)` : 'Add to cart'}</button>}
           {wishlist && <button aria-pressed={saved} onClick={onSave}>{saved ? '♥ Saved' : '♡ Save'}</button>}
           <button onClick={() => void share()}>Share</button>
+          {trade && <button aria-expanded={offering} onClick={() => setOffering(!offering)}>Offer a trade</button>}
         </div>
+        {offering && <TradeForm product={product} messenger={messenger} />}
         {soldOut && wishlist && (
           <form className="stack" onSubmit={askForNotice}>
             <label>Tell me when it is back (email or mobile number)<input required maxLength={160} value={contact} onChange={(e) => setContact(e.target.value)} /></label>

@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { matches } from '../core/format';
-import { announcements, DEFAULT_STORE_SECTIONS, list, num, obj, text, type Json } from '../core/page';
+import { announcements, DEFAULT_STORE_SECTIONS, list, num, obj, text, type Json, link } from '../core/page';
 import { cartLines, readCart, setQuantity, sortProducts, type CartRow, type Product, type Sort } from '../core/store';
 import { loadPageConfig } from '../data/pages';
 import { listProducts } from '../data/store';
 import { Announcements, LegalFooter, StoreBlock } from './PageParts';
 import { amount } from '../ui/money';
 import { useLoad } from '../ui/use-load';
+import { LiveButton } from './LiveButton';
 import { ProductDialog } from './ProductDialog';
+import { Picks, ProductList } from './ProductList';
+import { useReferral } from './use-referral';
 import { StoreCart } from './StoreCart';
 import { TrackDialog } from './TrackDialog';
 
@@ -46,12 +49,15 @@ const loadSettings = () => loadPageConfig().catch((): Json => ({}));
 interface Props {
   wishlist: boolean;
   changes: boolean;
+  trade?: boolean;
+  live?: boolean;
+  referrals?: boolean;
   staff: boolean;
   /** Given by the designer to preview unpublished settings. */
   preview?: Json;
 }
 
-export function Store({ wishlist, changes, staff, preview }: Props) {
+export function Store({ wishlist, changes, trade = false, live = false, referrals = false, staff, preview }: Props) {
   const { data: published } = useLoad(loadSettings);
   const config = preview ?? published ?? {};
   const catalog = obj(config.catalog);
@@ -77,17 +83,7 @@ export function Store({ wishlist, changes, staff, preview }: Props) {
 
   useEffect(() => store(CART, cart), [cart]);
   useEffect(() => store(SAVED, saved), [saved]);
-  // Remember a referrer's code from the link the visitor used.
-  useEffect(() => {
-    const code = new URLSearchParams(location.search).get('ref')?.toUpperCase() ?? '';
-    if (/^[A-Z0-9]{4,16}$/.test(code)) {
-      try {
-        localStorage.setItem('shop_referral', code);
-      } catch {
-        /* not saved */
-      }
-    }
-  }, []);
+  const referrer = useReferral(referrals && !preview);
 
   // Until the visitor chooses, follow the shop's settings.
   const savedSort: Record<string, Sort> = { newest: 'newest', price_asc: 'low', price_desc: 'high', price_low: 'low', price_high: 'high', name: 'name' };
@@ -158,6 +154,7 @@ export function Store({ wishlist, changes, staff, preview }: Props) {
         {error && <p className="error" role="alert">We could not load the products. <button onClick={() => void reload()}>Try again</button></p>}
         {!products && !error && <p className="muted">Loading products…</p>}
         {products && !shown.length && <p className="muted">No products match.</p>}
+        {!filtering && referrer && referrer.skus.length > 0 && <Picks name={referrer.name} products={(products ?? []).filter((p) => p.stock > 0 && referrer.skus.includes(p.sku))} onOpen={show} />}
         {layout.map((section, index) => {
           const key = text(section.id, String(index));
           if (section.type === 'hero' || section.type === 'text') return <StoreBlock key={key} section={section} />;
@@ -176,19 +173,7 @@ export function Store({ wishlist, changes, staff, preview }: Props) {
           return (
             <section className="stack" key={key}>
               {text(section.title) && <h2>{text(section.title)}</h2>}
-              <ul className="products">
-                {picks.map((p) => (
-                  <li key={p.sku}>
-                    <button className="card product" onClick={() => show(p.sku)}>
-                      {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                      <strong>{p.name}</strong>
-                      <small className="muted">{[p.category, p.condition].filter(Boolean).join(', ')}</small>
-                      <span className="price">{amount(p.price)}</span>
-                      <small>{p.stock > 0 ? `${p.stock} in stock` : 'Sold out'}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <ProductList products={picks} onOpen={show} />
               {section.type === 'all' && shown.length > limit && <button onClick={() => setMore(more + pageSize)}>{text(catalog.loadMoreLabel, 'Show more')}</button>}
             </section>
           );
@@ -205,6 +190,8 @@ export function Store({ wishlist, changes, staff, preview }: Props) {
           product={open}
           inCart={cart.find((r) => r.sku === open.sku)?.quantity ?? 0}
           wishlist={wishlist}
+          trade={trade}
+          messenger={link(obj(obj(config.landing).contact).messenger)}
           saved={saved.includes(open.sku)}
           onSave={() => setSaved((s) => (s.includes(open.sku) ? s.filter((x) => x !== open.sku) : [...s, open.sku]))}
           onAdd={() => add(open)}
@@ -212,6 +199,7 @@ export function Store({ wishlist, changes, staff, preview }: Props) {
         />
       )}
       {count > 0 && !panel && <button className="primary floating-cart" onClick={() => { show(null); setPanel('cart'); }}>View cart ({count}), {amount(lines.reduce((s, l) => s + l.total, 0))}</button>}
+      {live && !panel && !preview && <LiveButton config={config} />}
       {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} onClose={() => setPanel(null)} />}
       {panel === 'track' && <TrackDialog changes={changes} onClose={() => setPanel(null)} />}
     </div>

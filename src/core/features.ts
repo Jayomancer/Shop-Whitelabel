@@ -10,6 +10,7 @@ export const FEATURES = {
   customers: { label: 'Customers', step: 4, ready: true },
   expenses: { label: 'Expenses', step: 4, ready: true },
   reports: { label: 'Reports', step: 4, ready: true },
+  consignment: { label: 'Consignment', step: 4, ready: true },
   smarthints: { label: 'Smart hints', step: 4, ready: false },
   storefront: { label: 'Online store', step: 3, ready: true },
   closedlogin: { label: 'Closed-store sign-in page', step: 3, ready: true },
@@ -18,9 +19,9 @@ export const FEATURES = {
   alerts: { label: 'Email alerts', step: 3, ready: true },
   wishlist: { label: 'Wishlist', step: 3, ready: true },
   publishtools: { label: 'Publishing tools', step: 3, ready: true },
-  referrals: { label: 'Referrals', step: 4, ready: false },
-  trade: { label: 'Trade offers', step: 4, ready: false },
-  live: { label: 'Live selling', step: 4, ready: false },
+  referrals: { label: 'Referrals', step: 4, ready: true },
+  trade: { label: 'Trade offers', step: 4, ready: true },
+  live: { label: 'Live selling', step: 4, ready: true },
   money: { label: 'Money tracker', step: 4, ready: true },
 } satisfies Record<string, { label: string; step: 2 | 3 | 4; ready: boolean }>;
 

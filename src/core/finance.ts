@@ -22,6 +22,7 @@ export interface Settlement {
   saleId: string;
   type: 'percentage' | 'amount';
   value: number;
+  status?: 'pending' | 'remitted';
 }
 
 export interface Consignment {
@@ -47,16 +48,14 @@ export function lineCost(row: SaleRow, consignment: Consignment): number {
   if (saved) return saved.type === 'amount' ? capped(Number(saved.value)) : share(Number(saved.value));
   if (row.consignSplitType === 'amount' && given(row.consignSplitAmount)) return capped(Number(row.consignSplitAmount));
 
-  // The share saved on the sale wins; older sales fall back to the item, then the consignor.
-  let percent = given(row.consignorPercent) ? Number(row.consignorPercent) : null;
-  if (percent === null) {
-    const item = consignment.items.find((i) => i.sku === row.sku);
-    const usual = item ? consignment.defaults[item.supplierName.trim()] : undefined;
-    percent = given(item?.consignPercent) ? Number(item!.consignPercent) : given(usual) ? Number(usual) : DEFAULT_SHARE;
-  }
-  if (percent > 0 || row.consignSplitType === 'percentage') return share(percent);
+  // The share saved on the sale wins, then a fixed capital. Sales with neither
+  // fall back to the item's share, then the consignor's usual share.
+  if (given(row.consignorPercent) && (Number(row.consignorPercent) > 0 || row.consignSplitType === 'percentage')) return share(Number(row.consignorPercent));
   if (given(row.consignSplitAmount)) return capped(Number(row.consignSplitAmount));
-  return capped(cost);
+  if (cost > 0) return capped(cost);
+  const item = consignment.items.find((i) => i.sku === row.sku);
+  const usual = item ? consignment.defaults[item.supplierName.trim()] : undefined;
+  return share(given(item?.consignPercent) ? Number(item!.consignPercent) : given(usual) ? Number(usual) : DEFAULT_SHARE);
 }
 
 // ───────────── Monthly report ─────────────

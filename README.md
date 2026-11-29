@@ -29,8 +29,8 @@ Never copy the code for a new shop.
 | 3a | Online store, checkout, order tracking and changes, wishlist, closed-store page, Orders screen, server functions (`api/`) | Done, being tested |
 | 3b | Landing page, page designer with preview, drafts and earlier versions, visit counts, custom store sections, announcements, footer. Not yet: custom wording, store color presets, payment info, live page | Done, being tested |
 | 4a | Customers, expenses, monthly reports, money tracker | Done, being tested |
-| 4b | Consignment, referrals, trade offers, live selling | Next |
-| 4c | Admin settings, smart hints, remaining extras (bulk actions, CSV, bundles, wording, color presets, payment info) | |
+| 4b | Consignment, referrals, trade offers, live selling | Done |
+| 4c | Admin settings, smart hints, remaining extras (bulk actions, CSV, bundles, wording, color presets, payment info) | Next |
 
 The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same `maxcyn` database.
 

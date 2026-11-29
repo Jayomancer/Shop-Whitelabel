@@ -1,0 +1,84 @@
+/** Rules for entering what was sold during a live stream, and for the public "Live now" button. */
+import type { Item } from './items';
+import { obj, text, type Json } from './page';
+import { money, priceLine, type DiscountType } from './sales';
+
+export interface LiveRow {
+  customer: string;
+  liveCode: string;
+  secondMiner: string;
+  sku: string;
+  itemName: string;
+  price: number;
+  discountType: DiscountType;
+  discountValue: number;
+}
+
+/** A new row keeps the live code of the one before it. */
+export const liveRow = (liveCode = ''): LiveRow => ({ customer: '', liveCode, secondMiner: '', sku: '', itemName: '', price: NaN, discountType: 'none', discountValue: 0 });
+
+const used = (r: LiveRow) => !!(r.customer.trim() || r.itemName.trim() || r.secondMiner.trim());
+
+/** Rows left completely empty are ignored. Returns why the batch cannot be saved, or an empty string. */
+export function batchProblem(rows: LiveRow[], items: Item[]): string {
+  const filled = rows.filter(used);
+  if (!filled.length) return 'Add at least one row.';
+  const seen = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    if (!used(row)) continue;
+    const at = `Row ${index + 1}:`;
+    if (!row.customer.trim()) return `${at} enter the customer name.`;
+    if (!row.itemName.trim()) return `${at} choose or type an item.`;
+    if (!(row.price >= 0)) return `${at} enter the price.`;
+    if (row.discountType !== 'none' && !(row.discountValue >= 0)) return `${at} enter the discount.`;
+    if (row.sku) {
+      if (seen.has(row.sku)) return `${at} ${row.itemName} is already in this batch.`;
+      seen.add(row.sku);
+      const item = items.find((i) => i.sku === row.sku);
+      if (!item || item.stock < 1) return `${at} ${row.itemName} is out of stock.`;
+    }
+  }
+  return '';
+}
+
+/** The shape the database function record_batch_transactions expects. */
+export function batchPayload(rows: LiveRow[], items: Item[]) {
+  return rows.filter(used).map((row) => {
+    const item = row.sku ? items.find((i) => i.sku === row.sku) : undefined;
+    const priced = priceLine({ quantity: 1, unitPrice: row.price, discountType: row.discountType, discountValue: row.discountValue });
+    return {
+      customerName: row.customer.trim(),
+      liveCode: row.liveCode.trim(),
+      secondMiner: row.secondMiner.trim(),
+      sku: row.sku,
+      itemName: row.itemName.trim(),
+      quantity: 1,
+      price: money(row.price),
+      discountType: row.discountType,
+      discountVal: priced.storedValue,
+      totalPrice: priced.total,
+      totalCost: item ? Number(item.costPrice) : 0,
+      isConsigned: !!item?.isConsigned,
+      consignorPercent: item?.isConsigned ? item.consignPercent : null,
+    };
+  });
+}
+
+export const FACEBOOK_URL = /^https:\/\/((www|web|m)\.)?(facebook\.com|fb\.watch|fb\.com)\//i;
+
+export interface LiveSettings {
+  on: boolean;
+  url: string;
+  title: string;
+  feed: boolean;
+}
+
+export function liveSettings(config: Json): LiveSettings {
+  const live = obj(config.live);
+  const url = text(live.url).trim();
+  return { on: live.on === true, url: FACEBOOK_URL.test(url) && url.length <= 500 ? url : '', title: text(live.title), feed: live.feed === true };
+}
+
+export const liveVideoSrc = (url: string) => `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=560&autoplay=true`;
+export const feedSrc = (page: string) =>
+  `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(page)}&tabs=timeline&width=500&height=600&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false`;

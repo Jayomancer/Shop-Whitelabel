@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import shop from '@shop';
+import { feedSrc } from '../core/live';
 import { color, LANDING_TYPES, link, list, num, obj, text, textOn, type Json } from '../core/page';
 import { sortProducts, type Product } from '../core/store';
 import { amount } from '../ui/money';
@@ -8,11 +9,13 @@ import { amount } from '../ui/money';
 interface Props {
   config: Json;
   products: Product[];
+  /** Facebook page whose posts are shown at the end. Blank hides them. */
+  feed?: string;
   /** Called for visit counts. Left out in the designer preview. */
   onEvent?: (event: string, section?: string) => void;
 }
 
-export function Landing({ config, products, onEvent }: Props) {
+export function Landing({ config, products, feed, onEvent }: Props) {
   const landing = obj(config.landing);
   const theme = obj(landing.theme);
   const contact = obj(landing.contact);
@@ -199,6 +202,12 @@ export function Landing({ config, products, onEvent }: Props) {
         return content && <section key={text(s.id, String(i))} data-type={String(s.type)} className={`l-${String(s.type)}`}>{content}</section>;
       })}
       {!sections.length && <section><p>No sections yet.</p></section>}
+      {feed && (
+        <section className="l-feed">
+          <h2>Latest from our page</h2>
+          <iframe title="Facebook page posts" loading="lazy" src={feedSrc(feed)} />
+        </section>
+      )}
       <footer><Link to="/login">Staff sign in</Link></footer>
       {button.mode !== 'off' &&
         (messenger ? (

@@ -5,7 +5,11 @@ import shop from '@shop';
 import { errorText } from './core/format';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
+import { Consignment } from './pages/Consignment';
 import { Customers } from './pages/Customers';
+import { Live } from './pages/Live';
+import { Referrals } from './pages/Referrals';
+import { Trades } from './pages/Trades';
 import { Design } from './pages/Design';
 import { Expenses } from './pages/Expenses';
 import { Money } from './pages/Money';
@@ -96,7 +100,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   // Staff can look at the store, and shared product links (/?p=...) open it.
   if (location.pathname === '/store' || (location.pathname === '/' && location.search.includes('p='))) {
-    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} staff />;
+    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} trade={state.flags.trade} live={state.flags.live} referrals={state.flags.referrals} staff />;
   }
 
   // A screen shows when its feature is switched on. Settings is for admins.
@@ -106,6 +110,10 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/inventory', label: 'Inventory', show: state.flags.inventory, element: <Inventory /> },
     { path: '/sales', label: 'Sales', show: state.flags.sales, element: <Sales /> },
     { path: '/orders', label: 'Orders', show: state.flags.sales, element: <Orders /> },
+    { path: '/live', label: 'Live selling', show: state.flags.live, element: <Live /> },
+    { path: '/trade-offers', label: 'Trade offers', show: state.flags.trade, element: <Trades /> },
+    { path: '/referrals', label: 'Referrals', show: state.role !== 'cashier' && state.flags.referrals, element: <Referrals /> },
+    { path: '/consignment', label: 'Consignment', show: state.role !== 'cashier' && state.flags.consignment, element: <Consignment /> },
     { path: '/customers', label: 'Customers', show: state.flags.customers, element: <Customers /> },
     { path: '/expenses', label: 'Expenses', show: state.flags.expenses, element: <Expenses /> },
     { path: '/reports', label: 'Reports', show: state.role !== 'cashier' && state.flags.reports, element: <Reports /> },

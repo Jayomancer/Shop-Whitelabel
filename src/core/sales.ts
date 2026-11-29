@@ -77,6 +77,10 @@ export interface SaleRow {
   consignorPercent: number | null;
   consignSplitType?: string | null;
   consignSplitAmount?: number | null;
+  consignRemitted?: boolean | null;
+  txMode?: string | null;
+  liveCode?: string | null;
+  secondMiner?: string | null;
 }
 
 export interface Invoice {
