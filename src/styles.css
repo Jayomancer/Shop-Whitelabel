@@ -110,7 +110,14 @@ dialog::backdrop { background: rgba(31, 47, 82, 0.6); }
 .cart-pay .date-input { min-width: 0; }
 .pos > #cart > .cart-body { flex: 0 1 auto; min-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 8px; border-top: 1px solid var(--line); }
 .cart-body > * { flex-shrink: 0; }
-.cart-body > label { margin-top: 4px; }
+.cart-top textarea { width: 100%; min-height: 36px; max-height: 96px; }
+.view-all { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.search-box { flex: 1 1 220px; display: flex; position: relative; min-width: 0; }
+.filters .search-box input { flex: 1; width: 100%; min-width: 0; }
+.search-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+/* The clear button sits at the left end of the box. */
+.search-box button { position: absolute; left: 1px; top: 1px; bottom: 1px; width: 40px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-head); }
+.search-box button + input { padding-left: 44px; }
 .cart-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 0; color: var(--brand-secondary); }
 .cart-empty strong { color: var(--ink); }
 .cart-foot { background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); }

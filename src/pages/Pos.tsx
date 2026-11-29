@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { addMany, addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
 import { errorText, matches } from '../core/format';
 import type { Item } from '../core/items';
@@ -74,6 +74,7 @@ export function Pos() {
     const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
     return () => window.clearTimeout(timer);
   }, [removed]);
+  const searchBox = useRef<HTMLInputElement>(null);
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   useEffect(() => {
@@ -205,6 +206,7 @@ export function Pos() {
               </div>
               <DateInput required aria-label="Sale date" value={date} onChange={setDate} />
             </div>
+            <textarea rows={1} aria-label="Notes" placeholder="Notes (optional)" value={comments} onChange={(e) => setComments(e.target.value)} />
           </div>
           <div className="cart-body">
             {saved && (
@@ -238,7 +240,6 @@ export function Pos() {
                 </dl>
               </div>
             )}
-            <label>Notes<textarea rows={1} value={comments} onChange={(e) => setComments(e.target.value)} /></label>
           </div>
           <div className="cart-foot">
             {totals.discount > 0 && (
@@ -259,12 +260,22 @@ export function Pos() {
           </div>
         </form>
         <section className="stack">
-          <form className="filters" onSubmit={search}>
-            <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
+          <form className="filters pos-search" onSubmit={search}>
             <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('posSize', next); }}>
               {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
             </select>
-            {flags.itempicker && <button type="button" disabled={!data} onClick={() => setPicking(true)}>View all items</button>}
+            {flags.itempicker && (
+              <button type="button" className="view-all" disabled={!data} onClick={() => setPicking(true)}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+                View all items
+              </button>
+            )}
+            <span className="search-box">
+              {query && (
+                <button type="button" aria-label="Clear search" title="Clear search" onClick={() => { setQuery(''); setLimit(size); setError(''); searchBox.current?.focus(); }}>×</button>
+              )}
+              <input ref={searchBox} type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
+            </span>
           </form>
           {!data && !loadError && <p className="muted">Loading items…</p>}
           {data && !shown.length && <p className="muted">No items in stock match.</p>}
