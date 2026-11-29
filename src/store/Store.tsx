@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { matches } from '../core/format';
+import { announcements, DEFAULT_STORE_SECTIONS, list, num, obj, text, type Json } from '../core/page';
 import { cartLines, readCart, setQuantity, sortProducts, type CartRow, type Product, type Sort } from '../core/store';
+import { loadPageConfig } from '../data/pages';
 import { listProducts } from '../data/store';
+import { Announcements, LegalFooter, StoreBlock } from './PageParts';
 import { amount } from '../ui/money';
 import { useLoad } from '../ui/use-load';
 import { ProductDialog } from './ProductDialog';
@@ -37,16 +40,32 @@ function savedList(): string[] {
   }
 }
 
-export function Store({ wishlist, changes, staff }: { wishlist: boolean; changes: boolean; staff: boolean }) {
+// The store still works if the page settings cannot be read.
+const loadSettings = () => loadPageConfig().catch((): Json => ({}));
+
+interface Props {
+  wishlist: boolean;
+  changes: boolean;
+  staff: boolean;
+  /** Given by the designer to preview unpublished settings. */
+  preview?: Json;
+}
+
+export function Store({ wishlist, changes, staff, preview }: Props) {
+  const { data: published } = useLoad(loadSettings);
+  const config = preview ?? published ?? {};
+  const catalog = obj(config.catalog);
+  const landingOn = obj(config.landing).enabled === true;
+  const banner = obj(config.banner);
   const { data, error, reload } = useLoad(listProducts);
   const [fresh, setFresh] = useState<Product[] | null>(null);
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
-  const [sort, setSort] = useState<Sort>('newest');
-  const [availableOnly, setAvailableOnly] = useState(true);
+  const [category, setCategory] = useState(() => params.get('cat') ?? '');
+  const [chosenSort, setSort] = useState<Sort | null>(null);
+  const [chosenAvailable, setAvailableOnly] = useState<boolean | null>(null);
   const [savedOnly, setSavedOnly] = useState(false);
-  const [limit, setLimit] = useState(48);
+  const [more, setMore] = useState(0);
   const [cart, setCart] = useState<CartRow[]>(() => readCart(stored(CART)));
   const [saved, setSaved] = useState(savedList);
   const [panel, setPanel] = useState<'cart' | 'track' | null>(null);
@@ -70,6 +89,18 @@ export function Store({ wishlist, changes, staff }: { wishlist: boolean; changes
     }
   }, []);
 
+  // Until the visitor chooses, follow the shop's settings.
+  const savedSort: Record<string, Sort> = { newest: 'newest', price_asc: 'low', price_desc: 'high', price_low: 'low', price_high: 'high', name: 'name' };
+  const sort = chosenSort ?? savedSort[text(catalog.defaultSort)] ?? 'newest';
+  const availableOnly = chosenAvailable ?? catalog.hideSoldOut !== false;
+  const pageSize = num(catalog.pageSize, 24, 8, 96);
+  const limit = pageSize + more;
+  const filtering = !!(query.trim() || category || savedOnly);
+  const custom = list(config.sections);
+  const sections = (custom.length ? custom : DEFAULT_STORE_SECTIONS).filter((s) => s.enabled !== false);
+  // Every product must stay reachable, even if the "All products" section was removed.
+  const layout = filtering ? [{ id: 'all', type: 'all', title: '' }] : sections.some((s) => s.type === 'all') ? sections : [...sections, { id: 'all', type: 'all', title: 'All products' }];
+
   const categories = [...new Set((products ?? []).flatMap((p) => p.categories))].sort();
   const shown = sortProducts(
     (products ?? []).filter(
@@ -92,6 +123,7 @@ export function Store({ wishlist, changes, staff }: { wishlist: boolean; changes
 
   return (
     <div className="shopfront">
+      <Announcements items={announcements(config)} />
       <header>
         <div className="brand">
           <img src={shop.logo} alt="" />
@@ -101,8 +133,8 @@ export function Store({ wishlist, changes, staff }: { wishlist: boolean; changes
         <button className="accent" onClick={() => setPanel('cart')}>Cart ({count})</button>
       </header>
       <section className="shop-hero" style={{ backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.65), rgba(0,0,0,.2)), url("${shop.heroImage}")` }}>
-        <h1>{shop.name}</h1>
-        <p>{shop.tagline}</p>
+        <h1>{text(banner.title, shop.name)}</h1>
+        <p>{text(banner.subtitle, shop.tagline)}</p>
       </section>
       <main>
         <div className="filters">
@@ -126,22 +158,45 @@ export function Store({ wishlist, changes, staff }: { wishlist: boolean; changes
         {error && <p className="error" role="alert">We could not load the products. <button onClick={() => void reload()}>Try again</button></p>}
         {!products && !error && <p className="muted">Loading products…</p>}
         {products && !shown.length && <p className="muted">No products match.</p>}
-        <ul className="products">
-          {shown.slice(0, limit).map((p) => (
-            <li key={p.sku}>
-              <button className="card product" onClick={() => show(p.sku)}>
-                {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                <strong>{p.name}</strong>
-                <small className="muted">{[p.category, p.condition].filter(Boolean).join(', ')}</small>
-                <span className="price">{amount(p.price)}</span>
-                <small>{p.stock > 0 ? `${p.stock} in stock` : 'Sold out'}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {shown.length > limit && <button onClick={() => setLimit(limit + 48)}>Show more</button>}
+        {layout.map((section, index) => {
+          const key = text(section.id, String(index));
+          if (section.type === 'hero' || section.type === 'text') return <StoreBlock key={key} section={section} />;
+          let picks: Product[];
+          if (section.type === 'all') picks = shown.slice(0, limit);
+          else {
+            const available = sortProducts((products ?? []).filter((p) => p.stock > 0), 'newest');
+            const codes = text(section.category).split(',').map((c) => c.trim());
+            picks =
+              section.type === 'category' ? available.filter((p) => p.categories.includes(text(section.category)))
+              : section.type === 'featured' ? codes.flatMap((c) => available.filter((p) => p.sku === c))
+              : available;
+            picks = picks.slice(0, num(section.limit, 6, 1, 24));
+          }
+          if (!picks.length) return null;
+          return (
+            <section className="stack" key={key}>
+              {text(section.title) && <h2>{text(section.title)}</h2>}
+              <ul className="products">
+                {picks.map((p) => (
+                  <li key={p.sku}>
+                    <button className="card product" onClick={() => show(p.sku)}>
+                      {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="no-photo">No photo</span>}
+                      <strong>{p.name}</strong>
+                      <small className="muted">{[p.category, p.condition].filter(Boolean).join(', ')}</small>
+                      <span className="price">{amount(p.price)}</span>
+                      <small>{p.stock > 0 ? `${p.stock} in stock` : 'Sold out'}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {section.type === 'all' && shown.length > limit && <button onClick={() => setMore(more + pageSize)}>{text(catalog.loadMoreLabel, 'Show more')}</button>}
+            </section>
+          );
+        })}
       </main>
       <footer>
+        <LegalFooter config={config} />
+        {landingOn && !staff && <p><Link to="/">Home page</Link></p>}
         <Link to={staff ? '/dashboard' : '/login'}>{staff ? 'Back to the dashboard' : 'Staff sign in'}</Link>
       </footer>
       {open && !panel && (

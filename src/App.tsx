@@ -5,6 +5,7 @@ import shop from '@shop';
 import { errorText } from './core/format';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
+import { Design } from './pages/Design';
 import { Home } from './pages/Home';
 import { Inventory } from './pages/Inventory';
 import { Orders } from './pages/Orders';
@@ -101,6 +102,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/inventory', label: 'Inventory', show: state.flags.inventory, element: <Inventory /> },
     { path: '/sales', label: 'Sales', show: state.flags.sales, element: <Sales /> },
     { path: '/orders', label: 'Orders', show: state.flags.sales, element: <Orders /> },
+    { path: '/design', label: 'Page design', show: state.role !== 'cashier' && (state.flags.storefront || state.flags.landing), element: <Design /> },
     { path: '/settings', label: 'Settings', show: state.role !== 'cashier', element: <Settings /> },
   ].filter((p) => p.show);
 
