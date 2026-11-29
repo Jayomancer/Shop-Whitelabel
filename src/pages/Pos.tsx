@@ -5,7 +5,7 @@ import type { Item } from '../core/items';
 import { cartTotals, groupInvoices, today, toPayload, toStoredDate, type Invoice, type Line, type SaleStatus } from '../core/sales';
 import { listCustomerNames, listItems, listSales, recordSale } from '../data/api';
 import { Banner } from '../ui/Banner';
-import { LineEditor } from '../ui/LineEditor';
+import { NamePicker } from '../ui/NamePicker';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
 import { Receipt } from '../ui/Receipt';
@@ -15,12 +15,13 @@ import { useApp } from '../ui/app-context';
 import { readDevice, writeDevice } from '../ui/device';
 import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { ItemPicker } from './pos/ItemPicker';
+import { CartLine } from './pos/CartLine';
 import { DateInput } from '../ui/DateInput';
 
 export const CART_KEY = 'pos-cart';
 /** How many items the sales screen can list at once. */
 const PAGE_SIZES = [12, 24, 48, 96];
-/** How long the Undo message stays after removing a line. */
+/** How long the Undo message stays after removing a line or clearing the cart. */
 const UNDO_MS = 5000;
 
 /** The cart survives switching tabs or refreshing, until the sale is saved or the user signs out. */
@@ -57,7 +58,7 @@ export function Pos() {
   const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
   const { flags, role } = useApp();
   const [picking, setPicking] = useState(false);
-  const [removed, setRemoved] = useState<{ line: Line; index: number } | null>(null);
+  const [removed, setRemoved] = useState<{ text: string; undo: () => void } | null>(null);
   const [last, setLast] = useState<Invoice | null>(null);
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export function Pos() {
   const items = data?.items ?? [];
   const found = items.filter((i) => i.stock > 0 && matches(query, i.name, i.sku, i.category));
   const shown = found.slice(0, limit);
+  const units = cart.reduce((sum, l) => sum + (l.quantity || 0), 0);
   const totals = cartTotals(cart.map((l) => ({ ...l, quantity: l.quantity || 0 })));
 
   function add(item: Item) {
@@ -92,6 +94,29 @@ export function Pos() {
     setCart(next.cart);
     setError(next.problem);
     setSaved('');
+  }
+
+  function removeLine(line: Line, index: number) {
+    setCart((now) => now.filter((l) => l.sku !== line.sku));
+    setRemoved({ text: `Removed ${line.name}`, undo: () => setCart((now) => restoreLine(now, line, index)) });
+    setError('');
+  }
+
+  function clearCart() {
+    const was = { cart, customer, comments };
+    setCart([]);
+    setCustomer('');
+    setComments('');
+    setError('');
+    // Anything added or typed after clearing is kept.
+    setRemoved({
+      text: 'Cart cleared',
+      undo: () => {
+        setCart((now) => was.cart.reduceRight((lines, line) => restoreLine(lines, line, 0), now));
+        setCustomer((now) => now || was.customer);
+        setComments((now) => now || was.comments);
+      },
+    });
   }
 
   /** Barcode scanners type the code and press Enter. */
@@ -151,19 +176,18 @@ export function Pos() {
       {loadError && <p className="error" role="alert">{loadError} <button onClick={() => void reload()}>Try again</button></p>}
       <div className="pos">
         <form id="cart" className="card" onSubmit={submit}>
+          <div className="cart-head">
+            <h2>Cart</h2>
+            {cart.length > 0 && <span className="count">{units} {units === 1 ? 'item' : 'items'}</span>}
+            {cart.length > 0 && <button type="button" onClick={clearCart}>Clear cart</button>}
+          </div>
           <div className="cart-top">
-            <h2>Cart{cart.length > 0 && ` (${cart.length})`}</h2>
-            <label>Customer name<input list="customers" required value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
-            <datalist id="customers">{data?.customers.map((c) => <option key={c} value={c} />)}</datalist>
-            <div className="fields">
-              <label>
-                Payment
-                <select value={status} onChange={(e) => setStatus(e.target.value as SaleStatus)}>
-                  <option value="Reserved">Reserved (not paid)</option>
-                  <option value="Paid">Paid</option>
-                </select>
-              </label>
-              <label>Date<DateInput required value={date} onChange={setDate} /></label>
+            <NamePicker label="Customer name" hideLabel required options={data?.customers ?? []} value={customer} onChange={setCustomer} />
+            <div className="cart-pay">
+              <div className="segmented" role="group" aria-label="Payment">
+                {(['Reserved', 'Paid'] as const).map((s) => <button key={s} type="button" aria-pressed={status === s} title={s === 'Reserved' ? 'Not paid yet' : 'Paid in full'} onClick={() => setStatus(s)}>{s}</button>)}
+              </div>
+              <DateInput required aria-label="Sale date" value={date} onChange={setDate} />
             </div>
           </div>
           <div className="cart-body">
@@ -173,12 +197,21 @@ export function Pos() {
               </p>
             )}
             {last && saved && <InvoiceFiles invoice={last} />}
-            {!cart.length && <p className="muted">Select an item to start a sale.</p>}
-            <ul className="cart-lines">
-              {cart.map((line, index) => (
-                <LineEditor key={line.sku} line={line} showCost={showCost} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => { setRemoved({ line, index }); setCart(cart.filter((_, i) => i !== index)); }} />
-              ))}
-            </ul>
+            {!cart.length && (
+              <div className="cart-empty">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 4h2.5l2 11h10l2-8H6.5M9 20h.01M17 20h.01" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <strong>The cart is empty</strong>
+                <small className="muted">Tap an item to add it.</small>
+              </div>
+            )}
+            {cart.length > 0 && (
+              <ul className="cart-lines">
+                {cart.map((line, index) => {
+                  const item = items.find((i) => i.sku === line.sku);
+                  return <CartLine key={line.sku} line={line} photo={item?.photos[0]} stock={item?.stock} showCost={showCost} onChange={(next) => setCart(cart.map((l, i) => (i === index ? next : l)))} onRemove={() => removeLine(line, index)} />;
+                })}
+              </ul>
+            )}
             {split && (
               <div className="hint warn">
                 <strong>Consigned items</strong>
@@ -192,29 +225,26 @@ export function Pos() {
             <label>Notes<textarea rows={1} value={comments} onChange={(e) => setComments(e.target.value)} /></label>
           </div>
           <div className="cart-foot">
-            <dl>
-              {totals.discount > 0 && (
-                <>
-                  <dt>Subtotal</dt><dd>{amount(totals.subtotal)}</dd>
-                  <dt>Discount</dt><dd>−{amount(totals.discount)}</dd>
-                </>
-              )}
-              <dt className="total">Total</dt><dd className="total">{amount(totals.total)}</dd>
-              {showCost && (
-                <>
-                  <dt>{cart.some((l) => l.isConsigned) ? 'Cost and consignor shares' : 'Cost'}</dt><dd>{amount(earned.cost)}</dd>
-                  <dt>Profit (total − cost)</dt><dd className={earned.profit < 0 ? 'error' : undefined}>{amount(earned.profit)}</dd>
-                </>
-              )}
-            </dl>
+            {totals.discount > 0 && (
+              <dl>
+                <dt>Subtotal</dt><dd>{amount(totals.subtotal)}</dd>
+                <dt>Discount</dt><dd>−{amount(totals.discount)}</dd>
+              </dl>
+            )}
+            <div className="cart-total"><span>Total</span><strong>{amount(totals.total)}</strong></div>
+            {showCost && cart.length > 0 && (
+              <dl className="cart-stats">
+                <div><dt>{cart.some((l) => l.isConsigned) ? 'Cost and consignor shares' : 'Cost'}</dt><dd>{amount(earned.cost)}</dd></div>
+                <div><dt>Profit (total − cost)</dt><dd className={earned.profit < 0 ? 'loss' : 'gain'}>{amount(earned.profit)}</dd></div>
+              </dl>
+            )}
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="accent" disabled={busy || !cart.length || !data}>{busy ? 'Saving…' : 'Save sale'}</button>
+            <button className="accent cart-save" disabled={busy || !cart.length || !data}>{busy ? 'Saving…' : 'Save sale'}</button>
           </div>
         </form>
         <section className="stack">
           <form className="filters" onSubmit={search}>
             <input type="search" aria-label="Search or scan an item" placeholder="Search or scan an item" autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setLimit(size); }} />
-            <button>Add</button>
             <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('posSize', next); }}>
               {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
             </select>
@@ -251,8 +281,8 @@ export function Pos() {
       </div>
       {removed && (
         <div className="toast undo" role="status">
-          <span>Removed {removed.line.name}</span>
-          <button type="button" className="primary" onClick={() => { setCart(restoreLine(cart, removed.line, removed.index)); setRemoved(null); }}>Undo</button>
+          <span>{removed.text}</span>
+          <button type="button" className="primary" onClick={() => { removed.undo(); setRemoved(null); }}>Undo</button>
         </div>
       )}
       {picking && <ItemPicker items={items} showCost={showCost} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} onPickMany={(picked) => { addSeveral(picked); setPicking(false); }} />}

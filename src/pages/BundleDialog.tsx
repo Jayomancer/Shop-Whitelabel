@@ -4,6 +4,7 @@ import { bundleRows, type LiveRow } from '../core/live';
 import { money } from '../core/sales';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
+import { NamePicker } from '../ui/NamePicker';
 
 interface Props {
   /** In stock and not yet in the batch. */
@@ -49,8 +50,7 @@ export function BundleDialog({ items, customers, liveCode, onClose, onAdd }: Pro
     <Dialog title="Add a bundle" onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <datalist id="bundle-items">{free.map((i) => <option key={i.sku} value={label(i)} />)}</datalist>
-        <datalist id="bundle-customers">{customers.map((c) => <option key={c} value={c} />)}</datalist>
-        <label>Customer<input list="bundle-customers" maxLength={120} value={who.customer} onChange={(e) => set({ customer: e.target.value })} /></label>
+        <NamePicker label="Customer" options={customers} value={who.customer} onChange={(customer) => set({ customer })} />
         <div className="fields">
           <label>Live code<input maxLength={40} value={who.liveCode} onChange={(e) => set({ liveCode: e.target.value })} /></label>
           <label>2nd miner<input maxLength={120} value={who.secondMiner} onChange={(e) => set({ secondMiner: e.target.value })} /></label>

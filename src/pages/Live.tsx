@@ -14,6 +14,7 @@ import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
 import { BundleDialog } from './BundleDialog';
 import { DateInput } from '../ui/DateInput';
+import { NamePicker } from '../ui/NamePicker';
 import { showDate } from '../core/dates';
 
 const BATCH_KEY = 'live-batch';
@@ -102,7 +103,6 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
     <form className="stack" onSubmit={submit}>
       <label>Live date<DateInput required value={date} onChange={setDate} /></label>
       <datalist id="live-items">{inStock.map((i) => <option key={i.sku} value={label(i)} />)}</datalist>
-      <datalist id="live-customers">{customers.map((c) => <option key={c} value={c} />)}</datalist>
       <ol className="stack plain">
         {rows.map((r, i) => (
           <li className="card" key={i}>
@@ -111,7 +111,7 @@ function Entry({ items, customers, reload }: { items: Item[]; customers: string[
               {rows.length > 1 && <button type="button" onClick={() => setRows(rows.filter((_, x) => x !== i))}>Remove</button>}
             </div>
             <div className="fields">
-              <label>Customer<input list="live-customers" maxLength={120} value={r.customer} onChange={(e) => set(i, { customer: e.target.value })} /></label>
+              <NamePicker label="Customer" options={customers} value={r.customer} onChange={(customer) => set(i, { customer })} />
               <label>Item<input list="live-items" maxLength={200} value={r.itemName} onChange={(e) => pick(i, e.target.value)} /></label>
               <label>Price<input type="number" min="0" step="0.01" value={num(r.price)} onChange={(e) => set(i, { price: e.target.valueAsNumber })} /></label>
               <label>Live code<input maxLength={40} value={r.liveCode} onChange={(e) => set(i, { liveCode: e.target.value })} /></label>
