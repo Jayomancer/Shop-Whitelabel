@@ -83,8 +83,13 @@ const best = (map: Map<string, Ranked>) => [...map.values()].sort((a, b) => b.re
 
 /** Only paid sales count as revenue. Voided invoices are left out completely. */
 export function monthReport(invoices: Invoice[], expenses: Expense[], month: string, consignment: Consignment) {
-  const inMonth = invoices.filter((i) => i.status !== 'Voided' && dayKey(i.date).startsWith(month));
-  const paid = inMonth.filter((i) => isPaid(i.status));
+  return periodReport(invoices, expenses, (day) => day.startsWith(month), consignment);
+}
+
+/** The same figures for any set of days. */
+export function periodReport(invoices: Invoice[], expenses: Expense[], includes: (day: string) => boolean, consignment: Consignment) {
+  const inPeriod = invoices.filter((i) => i.status !== 'Voided' && includes(dayKey(i.date)));
+  const paid = inPeriod.filter((i) => isPaid(i.status));
   const days = new Map<string, { day: string; orders: number; revenue: number; cost: number }>();
   const items = new Map<string, Ranked>();
   const customers = new Map<string, Ranked>();
@@ -106,11 +111,13 @@ export function monthReport(invoices: Invoice[], expenses: Expense[], month: str
     days.set(day, at);
     rank(customers, invoice.customerName.trim() || 'Unknown', 1, invoice.total);
   }
-  const spent = money(expenses.filter((e) => dayKey(e.date).startsWith(month)).reduce((sum, e) => sum + Number(e.amount), 0));
+  const entries = expenses.filter((e) => includes(dayKey(e.date)));
+  const spent = money(entries.reduce((sum, e) => sum + Number(e.amount), 0));
   const gross = money(revenue - cost);
   const net = money(gross - spent);
   return {
-    orders: inMonth.length,
+    orders: inPeriod.length,
+    expenseCount: entries.length,
     paidOrders: paid.length,
     revenue,
     average: paid.length ? money(revenue / paid.length) : 0,

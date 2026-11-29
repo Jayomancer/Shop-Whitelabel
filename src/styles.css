@@ -240,3 +240,15 @@ fieldset.entry { padding: 12px; }
 .hint.warn { border-left-color: var(--brand-accent); }
 .scroll { overflow: auto; max-height: 320px; }
 .filters.card { flex-direction: row; align-items: center; }
+/* Home dashboard and new-order alerts */
+.button { display: inline-block; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 10px 12px; font-weight: 600; text-decoration: none; text-align: center; }
+.button.accent { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--brand-dark); }
+.grid.stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: stretch; }
+.card li.task { flex-wrap: wrap; justify-content: flex-start; border-left: 4px solid var(--line); padding-left: 8px; }
+.card li.task.urgent { border-left-color: var(--brand-accent); }
+.task > div { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+.bars { display: flex; align-items: stretch; gap: 2px; height: 120px; border-bottom: 1px solid var(--line); }
+.bars button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border: 0; border-radius: 0; background: none; padding: 0; }
+.bars span { width: 100%; max-width: 24px; background: var(--brand-primary); border-radius: 4px 4px 0 0; }
+.bars button:hover, .bars button:focus-visible { background: var(--brand-soft); }
+.toast { position: fixed; right: 12px; bottom: 12px; z-index: 5; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-top: 6px solid var(--brand-accent); border-radius: var(--radius); padding: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }

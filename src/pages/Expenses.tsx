@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { dayKey, type Expense } from '../core/finance';
 import { matches } from '../core/format';
@@ -45,6 +46,7 @@ export function Expenses() {
   const shown = (data?.expenses ?? []).filter((e) => dayKey(e.date).startsWith(month) && matches(query, e.description, e.category, e.paymentMethod));
   const total = shown.reduce((sum, e) => sum + Number(e.amount), 0);
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
+  const [params, setParams] = useSearchParams();
 
   const start = (e?: Expense) =>
     setDraft({
@@ -57,6 +59,13 @@ export function Expenses() {
       paymentMethod: e?.paymentMethod ?? data!.choices.methods[0]!,
       autoApply: e?.autoApply ?? false,
     });
+
+  // The home screen's "Add expense" opens the form as soon as the choices are loaded.
+  useEffect(() => {
+    if (!data || !params.has('add')) return;
+    start();
+    setParams({}, { replace: true });
+  }, [data, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(event: FormEvent) {
     event.preventDefault();

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { errorText, matches } from '../core/format';
 import { FULFILLMENT, orderLabel, type Order, type OrderItem } from '../core/orders';
@@ -14,7 +15,9 @@ export function Orders() {
   const { flags } = useApp();
   const { data: orders, error, reload } = useLoad(listOrders);
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') ?? '';
+  const setStatus = (value: string) => setParams(value ? { status: value } : {}, { replace: true });
   const [fulfillment, setFulfillment] = useState('');
   const [limit, setLimit] = useState(50);
   const [openId, setOpenId] = useState('');

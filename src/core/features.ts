@@ -3,6 +3,8 @@
  * `ready` is true once the screen exists in this TypeScript version.
  */
 export const FEATURES = {
+  dashboard: { label: 'Home dashboard', step: 4, ready: true },
+  orderalerts: { label: 'New-order alerts', step: 3, ready: true },
   inventory: { label: 'Inventory', step: 2, ready: true },
   pos: { label: 'Point of sale', step: 2, ready: true },
   sales: { label: 'Sales', step: 2, ready: true },

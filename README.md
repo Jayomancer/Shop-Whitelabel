@@ -31,9 +31,19 @@ Never copy the code for a new shop.
 | 4a | Customers, expenses, monthly reports, money tracker | Done, being tested |
 | 4b | Consignment, referrals, trade offers, live selling | Done, being tested |
 | 4c | Admin settings, smart hints, remaining extras (bulk actions, CSV, bundles, wording, color presets, payment info) | Done, being tested |
+| 4d | Home dashboard with reminders and sales trend, new-order alerts inside the app, stock filter | Done, being tested |
 | 5 | This version replaces the old app on the main address | Waiting for approval |
 
-Not moved from the old app: home dashboard, Books & Sales (beta), Tax (BIR), usage meter, new-order alerts inside the app, team login management, Excel (.xlsx) import, menu reordering.
+Still missing compared with the old app:
+
+- Inventory: supplier and consigned filters, sorting, cost and profit totals, table editing, extra categories per item, photo viewer, photo shrinking.
+- Reports: other date ranges, charts, unpaid and stock reports, Excel and PDF export.
+- Expenses: summary cards and filters. Customers: filters and top customer. Money: custom accounts, categories and sections.
+- Point of sale: inventory popup, consignment breakdown, undo removing from cart. Invoice download as image or PDF.
+- Settings: sales and customer export, consignor manager, certificate uploads for the store footer, usage meter, Books & Sales (beta), Tax (BIR).
+- Online store: photo zoom, suggested and recently viewed items, price filter, remembered checkout details.
+- Page designer: drag to reorder, product picker, scroll statistics, fill from shop details.
+- App: menu reordering, dark mode, phone bottom bar, Excel (.xlsx) import.
 
 The old HTML app (branch `jawnathan-base`) stays live until this version replaces it. It is the reference for how each screen should look and work. Both use the same database.
 

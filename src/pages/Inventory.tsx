@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { lowStock, soldOut } from '../core/dashboard';
 import { itemRows } from '../core/item-import';
 import { matches } from '../core/format';
 import type { Item } from '../core/items';
@@ -21,18 +23,28 @@ export function Inventory() {
   const { data: items, error, reload } = useLoad(listItems);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
-  const [editing, setEditing] = useState<Item | 'new' | null>(null);
+  const [params, setParams] = useSearchParams();
+  const stock = params.get('stock') ?? '';
+  // Home screen buttons open the form straight away.
+  const [editing, setEditing] = useState<Item | 'new' | null>(params.has('add') ? 'new' : null);
   const [labels, setLabels] = useState<{ item: Item; copies: number } | null>(null);
   const [message, setMessage] = useState('');
   const donePrinting = useCallback(() => setLabels(null), []);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(params.has('import'));
   // null means not selecting.
   const [picked, setPicked] = useState<string[] | null>(null);
   const [changing, setChanging] = useState(false);
   const bulk = useAction();
 
+  // "add" and "import" are used once, so refreshing does not open the form again.
+  useEffect(() => {
+    if (!params.has('add') && !params.has('import')) return;
+    setParams(stock ? { stock } : {}, { replace: true });
+  }, [params, setParams, stock]);
+
   const all = [...new Set([...categories, ...(items ?? []).map((i) => i.category)])].filter(Boolean);
-  const shown = (items ?? []).filter((i) => (!category || i.category === category) && matches(query, i.name, i.sku, i.category, i.supplierName));
+  const byStock = stock === 'low' ? lowStock(items ?? []) : stock === 'out' ? soldOut(items ?? []) : stock === 'nophoto' ? (items ?? []).filter((i) => i.stock > 0 && !i.photos.length) : (items ?? []);
+  const shown = byStock.filter((i) => (!category || i.category === category) && matches(query, i.name, i.sku, i.category, i.supplierName));
 
   // Only items that still exist count as selected.
   const chosen = (picked ?? []).filter((sku) => items?.some((i) => i.sku === sku));
@@ -69,6 +81,12 @@ export function Inventory() {
         <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">All categories</option>
           {all.map((c) => <option key={c}>{c}</option>)}
+        </select>
+        <select aria-label="Stock" value={stock} onChange={(e) => setParams(e.target.value ? { stock: e.target.value } : {}, { replace: true })}>
+          <option value="">All stock</option>
+          <option value="low">Running low</option>
+          <option value="out">Sold out</option>
+          <option value="nophoto">No photo</option>
         </select>
         <button className="primary" disabled={!items} onClick={() => setEditing('new')}>Add item</button>
         <button disabled={!items} onClick={() => setImporting(true)}>Import</button>

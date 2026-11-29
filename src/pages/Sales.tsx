@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { errorText, matches } from '../core/format';
-import { groupInvoices, SALE_STATUSES, type Invoice, type SaleStatus } from '../core/sales';
+import { groupInvoices, isOpen, SALE_STATUSES, type Invoice, type SaleStatus } from '../core/sales';
 import { listItems, listSales, setSaleStatus } from '../data/api';
 import { Banner } from '../ui/Banner';
 import { amount } from '../ui/money';
@@ -19,7 +20,9 @@ async function loadSales() {
 export function Sales() {
   const { data, error: loadError, reload } = useLoad(loadSales);
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') ?? '';
+  const setStatus = (value: string) => setParams(value ? { status: value } : {}, { replace: true });
   const [limit, setLimit] = useState(50);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
@@ -28,7 +31,7 @@ export function Sales() {
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   const shown = (data?.invoices ?? []).filter(
-    (i) => (!status || i.status === status) && matches(query, i.invoiceNo, i.customerName, ...i.rows.map((r) => `${r.itemName} ${r.sku}`)),
+    (i) => (!status || (status === 'unpaid' ? isOpen(i.status) : i.status === status)) && matches(query, i.invoiceNo, i.customerName, ...i.rows.map((r) => `${r.itemName} ${r.sku}`)),
   );
   const total = (list: Invoice[]) => list.reduce((sum, i) => sum + i.total, 0);
   const unpaid = shown.filter((i) => i.status === 'Pending' || i.status === 'Reserved');
@@ -54,6 +57,7 @@ export function Sales() {
         <input type="search" aria-label="Search sales" placeholder="Search invoice, customer or item" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
+          <option value="unpaid">Not yet paid</option>
           {SALE_STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
       </div>

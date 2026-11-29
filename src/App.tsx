@@ -23,6 +23,7 @@ import { Settings } from './pages/Settings';
 import { PublicSite } from './store/PublicSite';
 import { Store } from './store/Store';
 import { AppContext } from './ui/app-context';
+import { OrderAlerts } from './ui/OrderAlerts';
 
 function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -148,6 +149,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
           </Routes>
         </main>
       </div>
+      {state.flags.sales && state.flags.orderalerts && <OrderAlerts />}
     </AppContext.Provider>
   );
 }
