@@ -27,6 +27,7 @@ import { Home } from './pages/Home';
 import { Inventory } from './pages/Inventory';
 import { Orders } from './pages/Orders';
 import { CART_KEY, Pos } from './pages/Pos';
+import { LIVE_KEYS } from './pages/live/Entry';
 import { Sales } from './pages/Sales';
 import { Settings } from './pages/Settings';
 import { PublicSite } from './store/PublicSite';
@@ -90,6 +91,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
       onClick={() => {
         try {
           sessionStorage.removeItem(CART_KEY);
+          Object.values(LIVE_KEYS).forEach((key) => sessionStorage.removeItem(key));
         } catch {
           /* nothing saved */
         }

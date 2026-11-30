@@ -7,19 +7,20 @@ import { amount } from '../ui/money';
 import { NamePicker } from '../ui/NamePicker';
 
 interface Props {
-  /** In stock and not yet in the batch. */
+  /** Items with a piece still free in this batch. */
   items: Item[];
   customers: string[];
   count: (name: string) => string;
   liveCode: string;
+  customer?: string;
   onClose: () => void;
   onAdd: (rows: LiveRow[]) => void;
 }
 
 const label = (i: Item) => `${i.name} (${i.sku})`;
 
-export function BundleDialog({ items, customers, count, liveCode, onClose, onAdd }: Props) {
-  const [who, setWho] = useState({ customer: '', liveCode, secondMiner: '' });
+export function BundleDialog({ items, customers, count, liveCode, customer = '', onClose, onAdd }: Props) {
+  const [who, setWho] = useState({ customer, liveCode, secondMiner: '' });
   const [picked, setPicked] = useState<Item[]>([]);
   const [typed, setTyped] = useState('');
   // Empty means the usual total of the items.

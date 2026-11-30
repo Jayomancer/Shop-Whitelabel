@@ -1,0 +1,277 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { cartProfit, lineFor, lineProfit } from '../../core/cart';
+import type { Item } from '../../core/items';
+import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, rowTotal, sessionTotal, stillFree, type LiveRow } from '../../core/live';
+import { today, toStoredDate, type Line, type SaleRow } from '../../core/sales';
+import { listItems } from '../../data/api';
+import { recordBatch } from '../../data/live';
+import { useApp } from '../../ui/app-context';
+import { DateInput } from '../../ui/DateInput';
+import { MenuIcon } from '../../ui/MenuIcon';
+import { amount } from '../../ui/money';
+import { NamePicker } from '../../ui/NamePicker';
+import { useAction } from '../../ui/use-action';
+import { useNarrow } from '../../ui/use-narrow';
+import { BundleDialog } from '../BundleDialog';
+import { Shelf } from '../pos/Shelf';
+import { ClaimLine } from './ClaimLine';
+import { CustomItem } from './CustomItem';
+
+/** What is being typed survives switching tabs or refreshing. Cleared on sign out. */
+export const LIVE_KEYS = { rows: 'live-batch', who: 'live-who' };
+/** How long the Undo message stays. */
+const UNDO_MS = 3000;
+
+function saved<T>(key: string, fallback: T): T {
+  try {
+    return (JSON.parse(sessionStorage.getItem(key) ?? 'null') as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function keep(key: string, value: unknown) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private browsing: kept in memory only */
+  }
+}
+function savedRows(): LiveRow[] {
+  const value = saved<unknown>(LIVE_KEYS.rows, []);
+  return Array.isArray(value) ? (value as LiveRow[]).map((r) => ({ ...r, price: r.price ?? NaN })).filter((r) => !isBlankRow(r)) : [];
+}
+
+/** The claim list beside the items, laid out like the point of sale. */
+export function Entry({ items, customers, sales, count, ready, failed, reload }: {
+  items: Item[];
+  customers: string[];
+  sales: SaleRow[];
+  count: (name: string) => string;
+  ready: boolean;
+  failed: boolean;
+  reload: () => Promise<void>;
+}) {
+  const { flags, role } = useApp();
+  const showCost = flags.poscost && role !== 'cashier';
+  const [rows, setRows] = useState(savedRows);
+  const [customer, setCustomer] = useState(() => saved(LIVE_KEYS.who, { customer: '', code: '' }).customer);
+  const [code, setCode] = useState(() => saved(LIVE_KEYS.who, { customer: '', code: '' }).code);
+  const [date, setDate] = useState(today);
+  const { busy, message, run } = useAction();
+  const [problem, setProblem] = useState('');
+  const [invoices, setInvoices] = useState<string[]>([]);
+  const [adding, setAdding] = useState<'bundle' | 'custom' | null>(null);
+  const [removed, setRemoved] = useState<{ id: number; text: string; undo: () => void } | null>(null);
+  const narrow = useNarrow();
+
+  useEffect(() => keep(LIVE_KEYS.rows, rows), [rows]);
+  useEffect(() => keep(LIVE_KEYS.who, { customer, code }), [customer, code]);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
+
+  const groups = claimGroups(rows);
+  const total = rows.reduce((sum, r) => sum + rowTotal(r), 0);
+  const free = stillFree(items, rows);
+  const who = customer.trim();
+
+  /** What a claim costs the shop, worked out the same way as in the point of sale. */
+  function asLine(row: LiveRow): Line | null {
+    const item = items.find((i) => i.sku === row.sku);
+    return item ? { ...lineFor(item), quantity: 1, unitPrice: row.price || 0, discountType: row.discountType, discountValue: row.discountValue || 0 } : null;
+  }
+  const earned = showCost ? cartProfit(rows.flatMap((r) => asLine(r) ?? [])) : null;
+
+  /** A claim needs a name first. */
+  function named(): boolean {
+    if (who) return true;
+    setProblem('Choose who is claiming first.');
+    document.querySelector<HTMLInputElement>('.claim-pick input')?.focus();
+    return false;
+  }
+
+  function add(picked: Item[]) {
+    if (!named()) return;
+    let next = rows;
+    const problems: string[] = [];
+    for (const item of picked) {
+      const result = addClaim(next, items.find((i) => i.sku === item.sku) ?? item, { customer, liveCode: code.trim() });
+      next = result.rows;
+      if (result.problem) problems.push(result.problem);
+    }
+    setRows(next);
+    setProblem(problems.join(' '));
+    setInvoices([]);
+  }
+
+  /** The code at the top also moves the claims that were using the previous one. */
+  function changeCode(next: string) {
+    setRows((all) => all.map((r) => (r.liveCode === code.trim() ? { ...r, liveCode: next.trim() } : r)));
+    setCode(next);
+  }
+
+  function remove(row: LiveRow, index: number) {
+    setRows((now) => now.filter((r) => r !== row));
+    setRemoved({ id: Date.now(), text: `Removed ${row.itemName}`, undo: () => setRows((now) => [...now.slice(0, index), row, ...now.slice(index)]) });
+    setProblem('');
+  }
+
+  function clearAll() {
+    const was = rows;
+    setRows([]);
+    setCustomer('');
+    setProblem('');
+    setRemoved({ id: Date.now(), text: 'Cleared the batch', undo: () => { setRows((now) => [...was, ...now]); setCustomer((now) => now || customer); } });
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setInvoices([]);
+    setProblem('');
+    await run(async () => {
+      // Check against fresh stock; the database checks again while saving.
+      const fresh = await listItems();
+      const wrong = batchProblem(rows, fresh);
+      if (wrong) throw new Error(wrong);
+      const done = await recordBatch(batchPayload(rows, fresh), toStoredDate(date));
+      setInvoices(done);
+      setRows([]);
+      setCustomer('');
+      setRemoved(null);
+      await reload();
+    }, 'Live sales saved.');
+  }
+
+  // On small screens the claim list is below the items, so the name is chosen above them.
+  const picker = (
+    <div className="claim-pick">
+      <NamePicker label="Who is claiming" hideLabel options={customers} note={count} value={customer} onChange={(name) => { setCustomer(name); setProblem(''); }} />
+      {groups.length > 0 && (
+        <div className="claim-who" role="group" aria-label="Customers in this batch">
+          {groups.map((g) => <button type="button" key={g.customer} aria-pressed={g.customer === who} onClick={() => { setCustomer(g.customer); setProblem(''); }}>{g.customer}</button>)}
+        </div>
+      )}
+      {narrow && problem && <p className="error" role="alert">{problem}</p>}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="pos">
+        <form id="cart" className="card" onSubmit={submit}>
+          <div className="cart-head">
+            <h2>Live batch</h2>
+            {rows.length > 0 && <span className="count">{rows.length} {rows.length === 1 ? 'claim' : 'claims'}</span>}
+            {rows.length > 0 && <button type="button" onClick={clearAll}>Clear all</button>}
+          </div>
+          <div className="cart-top">
+            {!narrow && picker}
+            <div className="cart-pay">
+              <input maxLength={40} aria-label="Live code" placeholder="Live code" value={code} onChange={(e) => changeCode(e.target.value)} />
+              <DateInput required aria-label="Live date" value={date} onChange={setDate} />
+            </div>
+          </div>
+          <div className="cart-body">
+            {invoices.length > 0 && <p className="success" role="status">Saved as reserved: {invoices.join(', ')}. Mark them paid under Live sales.</p>}
+            {!rows.length && (
+              <div className="cart-empty">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 12h.01M8.5 15.5a5 5 0 010-7M15.5 8.5a5 5 0 010 7M5.5 18.5a9 9 0 010-13M18.5 5.5a9 9 0 010 13" strokeLinecap="round" /></svg>
+                <strong>No claims yet</strong>
+                <small className="muted">Choose a customer, then tap what they claimed.</small>
+              </div>
+            )}
+            {groups.map((g) => (
+              <section className="claim-group" key={g.customer} aria-label={g.customer}>
+                <h3><span>{g.customer} <small className="muted">{g.lines.length} {g.lines.length === 1 ? 'item' : 'items'}</small></span><span>{amount(g.total)}</span></h3>
+                <ul className="cart-lines">
+                  {g.lines.map(({ row, index }) => {
+                    const line = showCost ? asLine(row) : null;
+                    return (
+                      <ClaimLine
+                        key={`${index}-${row.sku}-${row.itemName}`}
+                        row={row}
+                        batchCode={code.trim()}
+                        photo={items.find((i) => i.sku === row.sku)?.photos[0]}
+                        cost={line ? lineProfit(line) ?? undefined : undefined}
+                        onChange={(patch) => setRows((all) => all.map((r, i) => (i === index ? { ...r, ...patch } : r)))}
+                        onRemove={() => remove(row, index)}
+                      />
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <div className="cart-foot">
+            <div className="cart-total"><span>This batch</span><strong>{amount(total)}</strong></div>
+            <dl className="cart-stats">
+              <div><dt title="Saved sales with this code plus this batch">{code.trim() ? `Live ${code.trim()} total` : 'Add a live code for a session total'}</dt>{code.trim() && <dd>{amount(sessionTotal(sales, rows, code))}</dd>}</div>
+              {earned && rows.length > 0 && <div><dt title="On items from your stock">Profit</dt><dd className={earned.profit < 0 ? 'loss' : 'gain'}>{amount(earned.profit)}</dd></div>}
+            </dl>
+            {!narrow && problem && <p className="error" role="alert">{problem}</p>}
+            {message?.bad && <p className="error" role="alert">{message.text}</p>}
+            <button className="accent cart-save" disabled={busy || !rows.length || !ready}>{busy ? 'Saving…' : groups.length > 1 ? `Save live sales (${groups.length} customers)` : 'Save live sales'}</button>
+          </div>
+        </form>
+        <Shelf
+          items={free}
+          ready={ready}
+          failed={failed}
+          showCost={showCost}
+          onAdd={(item) => add([item])}
+          onAddMany={add}
+          onProblem={setProblem}
+          above={narrow && picker}
+          tools={
+            <>
+              <button type="button" className="with-icon" disabled={!ready} onClick={() => setAdding('bundle')}><MenuIcon name="/inventory" />Bundle</button>
+              <button type="button" className="with-icon" onClick={() => named() && setAdding('custom')}><MenuIcon name="plus" />Other item</button>
+            </>
+          }
+        >
+          {rows.length > 0 && (
+            <button type="button" className="primary cart-jump" onClick={() => document.getElementById('cart')?.scrollIntoView()}>
+              View claims ({rows.length}), {amount(total)}
+            </button>
+          )}
+        </Shelf>
+      </div>
+      {removed && (
+        <div key={removed.id} className="toast undo" role="status" style={{ animationDuration: `${UNDO_MS}ms` }}>
+          <span>{removed.text}</span>
+          <button type="button" className="primary" onClick={() => { removed.undo(); setRemoved(null); }}>Undo</button>
+        </div>
+      )}
+      {adding === 'bundle' && (
+        <BundleDialog
+          count={count}
+          items={free.filter((i) => i.stock > 0 && !claimed(rows, i.sku))}
+          customers={customers}
+          customer={customer}
+          liveCode={code.trim()}
+          onClose={() => setAdding(null)}
+          onAdd={(added) => {
+            setRows([...rows, ...added]);
+            setCustomer(added[0]?.customer ?? customer);
+            setProblem('');
+            setAdding(null);
+          }}
+        />
+      )}
+      {adding === 'custom' && (
+        <CustomItem
+          customer={who}
+          onClose={() => setAdding(null)}
+          onAdd={(itemName, price) => {
+            setRows([...rows, { ...liveRow(code.trim()), customer: who, itemName, price }]);
+            setProblem('');
+            setAdding(null);
+          }}
+        />
+      )}
+    </>
+  );
+}

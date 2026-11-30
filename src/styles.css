@@ -62,7 +62,7 @@ nav a.active { background: var(--brand-primary); color: #fff; box-shadow: inset 
 }
 
 .banner { background: linear-gradient(115deg, var(--brand-dark), var(--brand-primary)); color: #fff; border-bottom: 4px solid var(--brand-accent); border-radius: var(--radius); padding: 16px; display: flex; align-items: center; gap: 14px; }
-.banner .menu-icon { width: 48px; height: 48px; padding: 11px; border-radius: var(--radius); background: rgba(255, 255, 255, 0.14); color: var(--brand-accent); }
+.banner > .menu-icon { width: 48px; height: 48px; padding: 11px; border-radius: var(--radius); background: rgba(255, 255, 255, 0.14); color: var(--brand-accent); }
 .shell.no-icons .banner .menu-icon { display: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
 .card li { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
@@ -173,6 +173,21 @@ dialog::backdrop { background: rgba(31, 47, 82, 0.6); }
 .pos > #cart .ci-off .segmented button { min-width: 32px; padding: 4px 8px; font-size: var(--fs-small); }
 .ci-cost { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
 :root[data-theme='dark'] .pos > #cart button.ci-discount, :root[data-theme='dark'] .cart-item > .thumb { color: var(--brand-secondary); }
+/* Live selling claims, laid out like the point of sale */
+button.button.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+@media (max-width: 520px) { .banner-actions button.with-icon { padding-left: 6px; padding-right: 6px; font-size: var(--fs-small); } .banner-actions button .menu-icon { display: none; } }
+.claim-pick { display: flex; flex-direction: column; gap: 6px; }
+.pos > section > .claim-pick { background: var(--surface); border: 2px solid var(--brand-accent); border-radius: var(--radius); padding: 8px; }
+.banner-actions button[aria-pressed='true'] { background: var(--brand-accent); border-color: var(--brand-accent); }
+.claim-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.pos .claim-who button { padding: 3px 10px; font-size: var(--fs-small); border-radius: 99px; }
+.pos .claim-who button[aria-pressed='true'] { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+.claim-group h3 { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-body); padding: 8px 0 2px; }
+.claim-price { flex-direction: row; align-items: center; gap: 4px; }
+.pos > #cart .claim-price input { width: 88px; padding: 4px 8px; font-size: var(--fs-body); font-weight: 700; }
+.claim-more { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 6px; }
+.pos > #cart .claim-more input { min-width: 0; width: 100%; font-size: var(--fs-small); }
+
 /* Name box with a drop-down of saved names */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field > label, .field > span { font-size: var(--fs-small); color: var(--muted); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { addMany, addToCart, cartProfit, consignSplit, findByCode, linesProblem, restoreLine } from '../core/cart';
-import { errorText, matches } from '../core/format';
+import { addMany, addToCart, cartProfit, consignSplit, linesProblem, restoreLine } from '../core/cart';
+import { errorText } from '../core/format';
 import type { Item } from '../core/items';
 import { orderCounts } from '../core/finance';
 import { cartTotals, groupInvoices, today, toPayload, toStoredDate, type Invoice, type Line, type SaleStatus } from '../core/sales';
@@ -13,18 +13,12 @@ import { Receipt } from '../ui/Receipt';
 import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
 import { useLoad } from '../ui/use-load';
 import { useApp } from '../ui/app-context';
-import { readDevice, writeDevice } from '../ui/device';
 import { InvoiceFiles } from '../ui/InvoiceFiles';
-import { ItemPicker } from './pos/ItemPicker';
+import { Shelf } from './pos/Shelf';
 import { CartLine } from './pos/CartLine';
 import { DateInput } from '../ui/DateInput';
-import { SearchBox } from '../ui/SearchBox';
-import { LayoutSwitch } from '../ui/LayoutSwitch';
-import { ItemRows } from './pos/ItemRows';
 
 export const CART_KEY = 'pos-cart';
-/** How many items the sales screen can list at once. */
-const PAGE_SIZES = [12, 24, 48, 96];
 /** How long the Undo message stays after removing a line or clearing the cart. */
 const UNDO_MS = 3000;
 
@@ -53,13 +47,6 @@ export function Pos() {
   const { data, error: loadError, reload } = useLoad(loadPos);
   const { data: counts, reload: recount } = useLoad(loadCounts);
   const [cart, setCart] = useState<Line[]>(savedCart);
-  const [query, setQuery] = useState('');
-  const [size, setSize] = useState(() => {
-    const kept = readDevice<number>('posSize', 24);
-    return PAGE_SIZES.includes(kept) ? kept : 24;
-  });
-  const [limit, setLimit] = useState(size);
-  const [asTable, setAsTable] = useState(() => readDevice<string>('posLayout', 'cards') === 'table');
   const [customer, setCustomer] = useState('');
   const [status, setStatus] = useState<SaleStatus>('Reserved');
   const [date, setDate] = useState(today);
@@ -69,7 +56,6 @@ export function Pos() {
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
   const { flags, role } = useApp();
-  const [picking, setPicking] = useState(false);
   const [removed, setRemoved] = useState<{ id: number; text: string; undo: () => void } | null>(null);
   const [last, setLast] = useState<Invoice | null>(null);
 
@@ -89,8 +75,6 @@ export function Pos() {
   }, [cart]);
 
   const items = data?.items ?? [];
-  const found = items.filter((i) => i.stock > 0 && matches(query, i.name, i.sku, i.category));
-  const shown = found.slice(0, limit);
   const filled = cart.length > 0 || customer !== '' || comments !== '' || status !== 'Reserved' || date !== today();
   const units = cart.reduce((sum, l) => sum + (l.quantity || 0), 0);
   const totals = cartTotals(cart.map((l) => ({ ...l, quantity: l.quantity || 0 })));
@@ -138,16 +122,6 @@ export function Pos() {
     });
   }
 
-  /** Barcode scanners type the code and press Enter. */
-  function search(e: FormEvent) {
-    e.preventDefault();
-    const item = findByCode(items, query) ?? (shown.length === 1 ? shown[0] : undefined);
-    if (item) {
-      add(item);
-      setQuery('');
-    } else setError(query.trim() ? 'No single item matches. Pick one from the list.' : '');
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -189,7 +163,6 @@ export function Pos() {
   const split = flags.consignment && role !== 'cashier' ? consignSplit(cart) : null;
   const showCost = flags.poscost && role !== 'cashier';
   const earned = cartProfit(cart);
-  const table = flags.postable && asTable;
 
   return (
     <>
@@ -263,49 +236,13 @@ export function Pos() {
             <button className="accent cart-save" disabled={busy || !cart.length || !data}>{busy ? 'Saving…' : 'Save sale'}</button>
           </div>
         </form>
-        <section className="stack">
-          <form className="filters pos-search" onSubmit={search}>
-            <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('posSize', next); }}>
-              {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
-            </select>
-            {flags.postable && <LayoutSwitch table={asTable} onChange={(next) => { setAsTable(next); writeDevice('posLayout', next ? 'table' : 'cards'); }} />}
-            {flags.itempicker && (
-              <button type="button" className="with-icon" disabled={!data} onClick={() => setPicking(true)}>
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
-                View all items
-              </button>
-            )}
-            <SearchBox label="Search or scan an item" autoFocus value={query} onChange={(text) => { setQuery(text); setLimit(size); setError(''); }} />
-          </form>
-          {!data && !loadError && <p className="muted">Loading items…</p>}
-          {data && !shown.length && <p className="muted">No items in stock match.</p>}
-          {table && shown.length > 0 && <ItemRows items={shown} showCost={showCost} onAdd={add} />}
-          {!table && <ul className="products">
-            {shown.map((item) => (
-              <li key={item.sku}>
-                <button type="button" className="card product" onClick={() => add(item)}>
-                  {item.photos[0] ? <img src={item.photos[0]} alt="" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <strong>{item.name}</strong>
-                  <span className="price">{amount(item.price)}</span>
-                  <small className="muted">{item.stock} in stock</small>
-                  {showCost && !item.isConsigned && <small className="muted">Cost {amount(item.costPrice)}, profit {amount(item.price - item.costPrice)}</small>}
-                  {showCost && item.isConsigned && <small className="muted">Consigned</small>}
-                </button>
-              </li>
-            ))}
-          </ul>}
-          {found.length > 0 && (
-            <div className="row">
-              <small className="muted">Showing {shown.length} of {found.length} in stock</small>
-              {found.length > shown.length && <button type="button" onClick={() => setLimit(limit + size)}>Show more</button>}
-            </div>
-          )}
+        <Shelf items={items} ready={!!data} failed={!!loadError} showCost={showCost} onAdd={add} onAddMany={addSeveral} onProblem={setError}>
           {cart.length > 0 && (
             <button type="button" className="primary cart-jump" onClick={() => document.getElementById('cart')?.scrollIntoView()}>
               View cart ({cart.length}), {amount(totals.total)}
             </button>
           )}
-        </section>
+        </Shelf>
       </div>
       {removed && (
         <div key={removed.id} className="toast undo" role="status" style={{ animationDuration: `${UNDO_MS}ms` }}>
@@ -313,7 +250,6 @@ export function Pos() {
           <button type="button" className="primary" onClick={() => { removed.undo(); setRemoved(null); }}>Undo</button>
         </div>
       )}
-      {picking && <ItemPicker items={items} showCost={showCost} onClose={() => setPicking(false)} onPick={(item) => { add(item); setPicking(false); }} onPickMany={(picked) => { addSeveral(picked); setPicking(false); }} />}
       {receipt && <Print onDone={donePrinting}><Receipt {...receipt} /></Print>}
     </>
   );

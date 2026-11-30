@@ -3,7 +3,7 @@ import { consignRows, consignSummary, inReport, owedFor, reportCsv } from './con
 import { toCsv } from './csv';
 import type { Consignment } from './finance';
 import type { Item } from './items';
-import { batchPayload, batchProblem, liveRow, liveSettings } from './live';
+import { addClaim, batchPayload, batchProblem, claimGroups, liveRow, liveSettings, sessionTotal, stillFree } from './live';
 import { linkStats, readReferral, rewardState, rewardWarning, slowSkus, suggestCode, type Conversion } from './referrals';
 import type { SaleRow } from './sales';
 import { facebookLink, isRepeat, tradeProblem, waitingDays, type Trade } from './trade';
@@ -42,10 +42,24 @@ describe('live selling', () => {
     expect(batchProblem([row, liveRow('L1')], [item])).toBe('');
     expect(batchPayload([row, liveRow('L1')], [item])).toEqual([expect.objectContaining({ customerName: 'Ana', liveCode: 'L1', totalPrice: 90, totalCost: 60, consignorPercent: 70 })]);
   });
-  it('refuses the same item twice, missing names and sold out items', () => {
-    expect(batchProblem([row, row], [item])).toContain('already in this batch');
+  it('refuses more claims than stock, missing names and sold out items', () => {
+    expect(batchProblem([row, row], [item])).toContain('only 1 in stock');
+    expect(batchProblem([row, row], [{ ...item, stock: 2 }])).toBe('');
     expect(batchProblem([{ ...row, customer: '' }], [item])).toContain('customer');
     expect(batchProblem([row], [{ ...item, stock: 0 }])).toContain('out of stock');
+  });
+  it('adds claims only while pieces are left and groups them by customer', () => {
+    const first = addClaim([liveRow()], item, { customer: ' Ana ', liveCode: 'L1' });
+    expect(first.rows).toEqual([expect.objectContaining({ customer: 'Ana', sku: 'A', price: 100, liveCode: 'L1' })]);
+    expect(addClaim(first.rows, item, { customer: 'Ben', liveCode: 'L1' }).problem).toContain('claimed');
+    expect(stillFree([item], first.rows)[0]!.stock).toBe(0);
+    const groups = claimGroups([row, { ...row, customer: 'Ben', price: 50, discountType: 'none' }, { ...row, price: NaN }]);
+    expect(groups.map((g) => [g.customer, g.total, g.lines.map((l) => l.index)])).toEqual([['Ana', 90, [0, 2]], ['Ben', 50, [1]]]);
+  });
+  it('totals a live session from saved sales and the batch', () => {
+    const saved = [{ liveCode: 'l1', totalPrice: 40, status: 'Reserved' }, { liveCode: 'L1', totalPrice: 99, status: 'Voided' }, { liveCode: 'L2', totalPrice: 7, status: 'Paid' }] as SaleRow[];
+    expect(sessionTotal(saved, [row], 'L1')).toBe(130);
+    expect(sessionTotal(saved, [row], ' ')).toBe(0);
   });
   it('only accepts Facebook links', () => {
     expect(liveSettings({ live: { on: true, url: 'https://www.facebook.com/x/videos/1' } }).url).not.toBe('');

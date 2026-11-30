@@ -1,7 +1,7 @@
 /** Rules for entering what was sold during a live stream, and for the public "Live now" button. */
 import type { Item } from './items';
 import { obj, text, type Json } from './page';
-import { money, priceLine, type DiscountType } from './sales';
+import { money, priceLine, type DiscountType, type SaleRow } from './sales';
 
 export interface LiveRow {
   customer: string;
@@ -19,23 +19,60 @@ export const liveRow = (liveCode = ''): LiveRow => ({ customer: '', liveCode, se
 
 const used = (r: LiveRow) => !!(r.customer.trim() || r.itemName.trim() || r.secondMiner.trim());
 
+/** How many of an item are already claimed in this batch. */
+export const claimed = (rows: LiveRow[], sku: string) => rows.filter((r) => r.sku === sku).length;
+
+/** Items with the pieces claimed in this batch taken off their stock. */
+export const stillFree = (items: Item[], rows: LiveRow[]) => items.map((i) => ({ ...i, stock: Math.max(0, i.stock - claimed(rows, i.sku)) }));
+
+/** One more piece of a stock item for the customer, at its usual price. */
+export function addClaim(rows: LiveRow[], item: Item, who: Pick<LiveRow, 'customer' | 'liveCode'>): { rows: LiveRow[]; problem: string } {
+  if (claimed(rows, item.sku) >= item.stock) return { rows, problem: item.stock > 0 ? `All ${item.stock} of ${item.name} are claimed.` : `${item.name} is out of stock.` };
+  const row = { ...liveRow(who.liveCode), customer: who.customer.trim(), sku: item.sku, itemName: item.name, price: Number(item.price) };
+  return { rows: [...rows.filter((r) => !isBlankRow(r)), row], problem: '' };
+}
+
+/** What a claimed line costs the customer. A missing price counts as nothing until it is typed. */
+export const rowTotal = (r: LiveRow) => (r.price >= 0 ? priceLine({ quantity: 1, unitPrice: r.price, discountType: r.discountType, discountValue: r.discountValue }).total : 0);
+
+/** Claims gathered per customer, in the order each customer first claimed. Each line keeps its place in the batch. */
+export function claimGroups(rows: LiveRow[]) {
+  const groups = new Map<string, { customer: string; total: number; lines: { row: LiveRow; index: number }[] }>();
+  rows.forEach((row, index) => {
+    if (isBlankRow(row)) return;
+    const customer = row.customer.trim();
+    const group = groups.get(customer) ?? { customer, total: 0, lines: [] };
+    group.lines.push({ row, index });
+    group.total = money(group.total + rowTotal(row));
+    groups.set(customer, group);
+  });
+  return [...groups.values()];
+}
+
+/** Everything sold under one live code: sales already saved plus the batch on screen. */
+export function sessionTotal(saved: SaleRow[], rows: LiveRow[], code: string): number {
+  const key = code.trim().toLowerCase();
+  if (!key) return 0;
+  const same = (value?: string | null) => (value ?? '').trim().toLowerCase() === key;
+  const before = saved.filter((s) => s.status !== 'Voided' && same(s.liveCode)).reduce((sum, s) => sum + (Number(s.totalPrice) || 0), 0);
+  return money(rows.filter((r) => same(r.liveCode)).reduce((sum, r) => sum + rowTotal(r), before));
+}
+
 /** Rows left completely empty are ignored. Returns why the batch cannot be saved, or an empty string. */
 export function batchProblem(rows: LiveRow[], items: Item[]): string {
   const filled = rows.filter(used);
-  if (!filled.length) return 'Add at least one row.';
-  const seen = new Set<string>();
-  for (const [index, row] of rows.entries()) {
-    if (!used(row)) continue;
-    const at = `Row ${index + 1}:`;
-    if (!row.customer.trim()) return `${at} enter the customer name.`;
-    if (!row.itemName.trim()) return `${at} choose or type an item.`;
+  if (!filled.length) return 'Add at least one item.';
+  for (const row of filled) {
+    if (!row.customer.trim()) return `${row.itemName || 'An item'}: enter the customer name.`;
+    if (!row.itemName.trim()) return `${row.customer}: choose or type an item.`;
+    const at = `${row.customer}, ${row.itemName}:`;
     if (!(row.price >= 0)) return `${at} enter the price.`;
     if (row.discountType !== 'none' && !(row.discountValue >= 0)) return `${at} enter the discount.`;
     if (row.sku) {
-      if (seen.has(row.sku)) return `${at} ${row.itemName} is already in this batch.`;
-      seen.add(row.sku);
-      const item = items.find((i) => i.sku === row.sku);
-      if (!item || item.stock < 1) return `${at} ${row.itemName} is out of stock.`;
+      const stock = items.find((i) => i.sku === row.sku)?.stock ?? 0;
+      if (stock < 1) return `${at} this item is out of stock.`;
+      const wanted = claimed(filled, row.sku);
+      if (wanted > stock) return `${row.itemName}: ${wanted} claimed but only ${stock} in stock.`;
     }
   }
   return '';
