@@ -128,6 +128,14 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
           <dt>Condition</dt><dd>{r.condition || 'Not given'}</dd>
         </dl>
         {r.details && <p className="description">{r.details}</p>}
+        {r.agreedAt ? (
+          <details>
+            <summary>Agreed to the selling terms, {showDateTime(r.agreedAt)}</summary>
+            <p className="agreed-terms">{r.agreedTerms}</p>
+          </details>
+        ) : (
+          <p className="muted">Sent before the selling terms were added, so no agreement is recorded.</p>
+        )}
         <div className="row">
           {phone && <span><a href={`tel:${phone}`}>{r.phone}</a> <a href={`sms:${phone}?body=${encodeURIComponent(replies[0]!.text)}`}>Send text</a></span>}
           {r.facebook && (facebook ? <a href={facebook} target="_blank" rel="noopener noreferrer">Open Facebook</a> : <span>Facebook: {r.facebook}</span>)}
@@ -183,7 +191,7 @@ function MoveForm({ request: r, photos, onClose, onMoved }: { request: SellReque
         values: sellItemValues(r, all),
         files,
         title: 'Move to inventory',
-        note: `${r.name} wants to receive ${amount(Number(r.asking))}, filled in as Cost. Set your selling price and check the other details.`,
+        note: `${r.name} wants to receive ${amount(Number(r.asking))}, filled in as Cost. Move it once you have received and inspected the item. Set your selling price and check the other details.`,
         saveLabel: 'Move to inventory',
       }}
     />

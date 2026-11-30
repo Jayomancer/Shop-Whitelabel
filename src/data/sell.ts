@@ -24,7 +24,7 @@ export async function countNewSellRequests(): Promise<number> {
 export async function listSellRequests(): Promise<SellRequest[]> {
   return check(
     await supabase.from('sell_requests')
-      .select('id,createdAt:created_at,name,phone,facebook,item:item_name,category,condition,details,asking,status,note:admin_note,movedSku:moved_sku,removedSku:removed_sku')
+      .select('id,createdAt:created_at,name,phone,facebook,item:item_name,category,condition,details,asking,status,note:admin_note,movedSku:moved_sku,removedSku:removed_sku,agreedAt:agreed_at,agreedTerms:agreed_terms')
       .order('created_at', { ascending: false }).limit(500),
   ) as unknown as SellRequest[];
 }

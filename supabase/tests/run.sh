@@ -19,5 +19,7 @@ twice ../migrations/0006_*.sql
 run rules5.sql
 twice ../migrations/0007_*.sql
 run rules6.sql
+twice ../migrations/0008_*.sql
+run rules7.sql
 # Add each new migration (and its checks) above this line.
 echo "All database checks passed."

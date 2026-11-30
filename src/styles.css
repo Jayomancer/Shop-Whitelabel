@@ -739,3 +739,13 @@ table.plain .sum td { font-weight: 700; }
   .shopfront > header > button { flex: 1; }
 }
 .cart-pay .bundle-button { justify-content: center; white-space: nowrap; }
+/* The visitor's selling form */
+.sell-intro { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.sell-logo { width: 72px; height: 72px; object-fit: contain; align-self: center; }
+.sell-steps { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--brand-soft); border-radius: 12px; counter-reset: step; color: #1f2937; }
+.sell-steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: start; }
+.sell-steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand-primary); color: #fff; font-size: var(--fs-small); font-weight: 700; }
+.sell-steps span { font-size: var(--fs-small); }
+.sell-terms { margin: 0; padding: 10px 12px 10px 32px; max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; font-size: var(--fs-small); display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.sell-agree { font-weight: 700; }
+.agreed-terms { white-space: pre-line; font-size: var(--fs-small); }
