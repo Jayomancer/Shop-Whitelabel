@@ -1,4 +1,5 @@
 /** The report as tables. The Excel file and the printed page are made from the same list. */
+import { showDate } from '../../core/dates';
 import type { consignorReport, SalesReport, stockReport, unpaidReport } from '../../core/reports';
 import type { Sheet } from '../../core/xlsx';
 
@@ -16,7 +17,7 @@ export interface ReportData {
   stock: ReturnType<typeof stockReport> | null;
 }
 
-const monthRows = (r: SalesReport): (string | number)[][] => r.buckets.map((b) => [b.key, b.orders, b.revenue, b.cost, b.profit]);
+const monthRows = (r: SalesReport): (string | number)[][] => r.buckets.map((b) => [r.monthly ? b.key : showDate(b.key), b.orders, b.revenue, b.cost, b.profit]);
 
 export function reportSheets({ title, report, before, unpaid, consignors, stock }: ReportData): ReportSheet[] {
   const line = (label: string, key: 'revenue' | 'cost' | 'gross' | 'expenses' | 'net') => [label, report[key], ...(before ? [before[key]] : [])];
@@ -50,8 +51,8 @@ export function reportSheets({ title, report, before, unpaid, consignors, stock 
     { name: 'Sale type', money: [2, 3], rows: [['Sale type', 'Orders', 'Revenue', 'Profit'], ...report.types.map((g) => [g.name, g.orders, g.revenue, g.profit])] },
     { name: 'Expenses', money: [1], rows: [['Expense category', 'Amount'], ...report.expenseCategories.map((e) => [e.name, e.total])] },
   ];
-  if (unpaid) sheets.push({ name: 'Unpaid', money: [4], rows: [['Invoice', 'Customer', 'Date', 'Days old', 'Amount'], ...unpaid.list.map((v) => [v.invoiceNo, v.customer, v.day, v.age, v.total])] });
-  if (consignors) sheets.push({ name: 'Consignors', money: [1, 2, 3, 4], rows: [['Consignor', 'Sales', 'Owed', 'Remitted', 'Still owed'], ...consignors.map((c) => [c.name, c.sales, c.owed, c.remitted, c.open])] });
+  if (unpaid) sheets.push({ name: 'Unpaid', money: [4], rows: [['Invoice', 'Customer', 'Date', 'Days old', 'Amount'], ...unpaid.list.map((v) => [v.invoiceNo, v.customer, showDate(v.day), v.age, v.total])] });
+  if (consignors) sheets.push({ name: 'Consignors', money: [1, 2, 3, 4, 5], rows: [['Consignor', 'Paid sales', 'Owed', 'Remitted', 'Still owed', 'Not yet paid'], ...consignors.map((c) => [c.name, c.sales, c.owed, c.remitted, c.open, c.pending])] });
   if (stock) {
     sheets.push(
       { name: 'Stock value', money: [1], rows: [['Stock right now', 'Amount'], ['Your stock at cost', stock.cost], ['Your stock at selling price', stock.value], ['Consigned stock at selling price', stock.consigned]] },

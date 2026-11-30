@@ -1,57 +1,37 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import shop from '@shop';
-import { groupInvoices, today } from '../core/sales';
+import { consignRows, consignSummary, inReport, statementRows } from '../core/consign';
 import type { Range } from '../core/dashboard';
-import { consignorReport, percentChange, REPORT_PERIODS, reportRange, salesReport, stockReport, unpaidReport, type Group, type ReportPeriod } from '../core/reports';
+import { showDate } from '../core/dates';
+import { consignorReport, REPORT_PERIODS, reportRange, salesReport, shiftMonth, stockReport, unpaidReport, type ReportPeriod } from '../core/reports';
+import { groupInvoices, today } from '../core/sales';
 import { toXlsx } from '../core/xlsx';
 import { listItems, listSales } from '../data/api';
 import { listExpenses, loadConsignment } from '../data/finance';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
+import { DateInput } from '../ui/DateInput';
 import { readDevice, writeDevice } from '../ui/device';
 import { downloadFile } from '../ui/download';
+import { MenuIcon } from '../ui/MenuIcon';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
-import { Stat, Status } from '../ui/Status';
+import { Status } from '../ui/Status';
 import { useLoad } from '../ui/use-load';
-import { Chart } from './reports/Chart';
+import { Breakdown } from './reports/Breakdown';
+import { Consignors, Stock, Unpaid } from './reports/Others';
+import { Overview } from './reports/Overview';
 import { PrintReport } from './reports/PrintReport';
 import { reportSheets } from './reports/sheets';
-import { Table } from './reports/Table';
-import { DateInput } from '../ui/DateInput';
-import { showDate } from '../core/dates';
 
 async function load() {
   const [sales, expenses, consignment, items] = await Promise.all([listSales(), listExpenses(), loadConsignment(), listItems()]);
   return { sales, invoices: groupInvoices(sales), expenses, consignment, items };
 }
 
-const TABS = [['items', 'Items'], ['categories', 'Categories'], ['customers', 'Customers'], ['types', 'Sale type']] as const;
-type Tab = (typeof TABS)[number][0];
-const METRICS = { revenue: 'By revenue', units: 'By units', profit: 'By profit' } as const;
-
-/** Months read as "Nov 2026", single days as mm/dd. */
-const bucketLabel = (key: string) => (key.length === 7 ? new Date(`${key}-01T12:00:00`).toLocaleDateString(shop.locale, { month: 'short', year: 'numeric' }) : showDate(key).slice(0, 5));
-const share = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '');
-
-function compare(now: number, before: number | undefined): string | undefined {
-  if (before === undefined) return undefined;
-  const percent = percentChange(now, before);
-  if (percent === null) return now ? 'Nothing before to compare' : undefined;
-  return percent === 0 ? 'Same as before' : `${Math.abs(percent)}% ${percent > 0 ? 'up' : 'down'} on the period before`;
-}
-
-function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="card">
-      <div className="row">
-        <h2>{title}</h2>
-        {note && <strong>{note}</strong>}
-      </div>
-      {children}
-    </section>
-  );
-}
+const VIEWS = { overview: 'Overview', breakdown: 'Breakdown', unpaid: 'Unpaid', consignors: 'Consignors', stock: 'Stock' } as const;
+type View = keyof typeof VIEWS;
+const EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export function Reports() {
   const { flags } = useApp();
@@ -62,12 +42,13 @@ export function Reports() {
   });
   const [comparing, setComparing] = useState(() => readDevice('reportCompare', true));
   const [custom, setCustom] = useState<Range>(() => ({ from: `${today().slice(0, 7)}-01`, to: today() }));
-  const [tab, setTab] = useState<Tab>('items');
-  const [metric, setMetric] = useState<keyof typeof METRICS>('revenue');
-  const [printing, setPrinting] = useState(false);
-  const donePrinting = useCallback(() => setPrinting(false), []);
+  const [month, setMonth] = useState(() => today().slice(0, 7));
+  const [shown, setShown] = useState<View>('overview');
+  /** What is on the printer: the whole report, or one consignor's name. */
+  const [printing, setPrinting] = useState<{ consignor?: string } | null>(null);
+  const donePrinting = useCallback(() => setPrinting(null), []);
 
-  const dates = reportRange(period, today(), custom);
+  const dates = reportRange(period, today(), custom, month);
   const periodName = period === 'all' ? 'All time' : `${showDate(dates.range.from)} to ${showDate(dates.range.to)}`;
   const view = data && {
     title: periodName,
@@ -77,37 +58,58 @@ export function Reports() {
     consignors: flags.consignment ? consignorReport(data.sales, data.consignment, dates.range) : null,
     stock: flags.inventory ? stockReport(data.items, data.sales, today()) : null,
   };
+  const counts: Partial<Record<View, number>> = { unpaid: view?.unpaid?.list.length, consignors: view?.consignors?.length };
+  const views = (Object.keys(VIEWS) as View[]).filter((v) => v === 'overview' || v === 'breakdown' || view?.[v]);
+  const allDates = shown === 'unpaid' || shown === 'stock';
 
-  function excel() {
-    const file = toXlsx(reportSheets(view!));
-    downloadFile(`Sales report ${period === 'all' ? 'all time' : `${dates.range.from} to ${dates.range.to}`}.xlsx`, new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const statementOf = (name: string) => inReport(consignRows(data!.sales, data!.consignment), name, dates.range.from, dates.range.to);
+  const fileDates = period === 'all' ? 'all time' : `${dates.range.from} to ${dates.range.to}`;
+  const save = (name: string, sheets: Parameters<typeof toXlsx>[0]) => downloadFile(`${name.replace(/[\\/:*?"<>|]/g, ' ')} ${fileDates}.xlsx`, new Blob([toXlsx(sheets)], { type: EXCEL }));
+
+  function statement(name: string) {
+    const rows = statementOf(name);
+    const sum = consignSummary(rows);
+    return (
+      <div className="report-print">
+        <h1>{shop.name}: consignor report</h1>
+        <p><strong>{name}</strong><br />{periodName}. Printed {showDate(today())}.</p>
+        <table>
+          <tbody>
+            {statementRows(rows).slice(0, rows.length + 1).map((row, i) => (
+              <tr key={i}>{row.map((cell, j) => (i ? <td key={j}>{typeof cell === 'number' && (j === 5 || j >= 8) ? amount(cell) : cell}</td> : <th key={j}>{cell}</th>))}</tr>
+            ))}
+          </tbody>
+        </table>
+        <p>Total owed, all sales: {amount(sum.owed)}<br />Shop share, all sales: {amount(sum.shopShare)}<br />Owed on paid sales: {amount(sum.paidOwed)}<br /><strong>Still owed (paid, not yet remitted): {amount(sum.toRemit)}</strong></p>
+      </div>
+    );
   }
-
-  const groupTable = (list: Group[], first: string, total: number) => (
-    <Table
-      key={`${tab}-${metric}`}
-      empty="No paid sales in these dates."
-      head={[first, tab === 'customers' || tab === 'types' ? 'Orders' : 'Units', 'Revenue', tab === 'customers' ? 'Average order' : 'Profit', tab === 'categories' ? 'Share' : 'Margin']}
-      rows={list.map((g) => ({
-        key: g.name,
-        cells: [
-          g.name,
-          tab === 'customers' || tab === 'types' ? g.orders : g.units,
-          amount(g.revenue),
-          amount(tab === 'customers' ? g.revenue / g.orders : g.profit),
-          tab === 'categories' ? share(g.revenue, total) : share(g.profit, g.revenue),
-        ],
-      }))}
-    />
-  );
 
   return (
     <>
-      <Banner title="Reports">Sales and profit. Only paid sales count as revenue.</Banner>
-      <div className="filters">
+      <Banner
+        title="Reports"
+        actions={
+          <>
+            <button type="button" className="button" disabled={!data} onClick={() => void reload()}>Refresh</button>
+            <button type="button" className="button with-icon" disabled={!view} onClick={() => save('Sales report', reportSheets(view!))}><MenuIcon name="download" />Excel</button>
+            <button type="button" className="button" disabled={!view} onClick={() => setPrinting({})}>Print or PDF</button>
+          </>
+        }
+      >
+        Sales and profit. Only paid sales count as revenue.
+      </Banner>
+      <div className="filters rep-bar">
         <select aria-label="Dates" value={period} onChange={(e) => { setPeriod(e.target.value as ReportPeriod); writeDevice('reportPeriod', e.target.value); }}>
           {REPORT_PERIODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
+        {period === 'month' && (
+          <span className="month-step">
+            <button type="button" aria-label="Month before" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+            <input type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+            <button type="button" aria-label="Month after" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+          </span>
+        )}
         {period === 'custom' && (
           <>
             <DateInput aria-label="From" value={custom.from} onChange={(day) => day && setCustom({ ...custom, from: day })} />
@@ -117,113 +119,27 @@ export function Reports() {
         {period !== 'all' && (
           <label className="check"><input type="checkbox" checked={comparing} onChange={(e) => { setComparing(e.target.checked); writeDevice('reportCompare', e.target.checked); }} />Compare with before</label>
         )}
+        <span className="muted rep-dates">{allDates ? 'All dates' : periodName}</span>
       </div>
-      <div className="filters">
-        <button disabled={!view} onClick={excel}>Download Excel</button>
-        <button disabled={!view} onClick={() => setPrinting(true)}>Print or save as PDF</button>
-        <button disabled={!data} onClick={() => void reload()}>Refresh</button>
+      <div className="status-chips" role="group" aria-label="Report">
+        {views.map((v) => (
+          <button type="button" key={v} aria-pressed={shown === v} onClick={() => setShown(v)}>
+            {VIEWS[v]}
+            {counts[v] !== undefined && <span>{counts[v]}</span>}
+          </button>
+        ))}
       </div>
       <Status error={error} loading={!data} onRetry={reload} />
-      {view && (() => {
-        const { report, before, unpaid, consignors, stock } = view;
-        const breakdown = tab === 'items' ? [...report.items].sort((a, b) => b[metric] - a[metric]) : report[tab];
-        return (
-          <>
-            <p className="muted">{periodName}</p>
-            <div className="grid stats">
-              <Stat label="Revenue" value={amount(report.revenue)} note={compare(report.revenue, before?.revenue)} />
-              <Stat label="Net profit" value={amount(report.net)} bad={report.net < 0} note={compare(report.net, before?.net)} />
-              <Stat label="Orders" value={String(report.orders)} note={compare(report.orders, before?.orders) ?? `${report.paidOrders} paid`} />
-              <Stat label="Average paid order" value={amount(report.average)} note={compare(report.average, before?.average)} />
-              <Stat label="Units sold" value={String(report.units)} note={compare(report.units, before?.units)} />
-              {unpaid && <Stat label="Unpaid, all dates" value={amount(unpaid.total)} note={`${unpaid.list.length} waiting for payment`} />}
-            </div>
-            <Section title="Profit" note={report.revenue ? `${report.margin.toFixed(1)}% margin` : undefined}>
-              <dl>
-                <dt>Revenue</dt><dd>{amount(report.revenue)}</dd>
-                <dt>Cost of items sold</dt><dd>{amount(0 - report.cost)}</dd>
-                <dt>Gross profit</dt><dd>{amount(report.gross)}</dd>
-                <dt>Expenses</dt><dd>{amount(0 - report.expenses)}</dd>
-                <dt className="total">Net profit</dt><dd className="total">{amount(report.net)}</dd>
-              </dl>
-            </Section>
-            <Section title={report.monthly ? 'Month by month' : 'Day by day'}>
-              {report.buckets.length > 0 && <Chart buckets={report.buckets} label={bucketLabel} />}
-              <Table
-                empty={report.orders ? 'No sales are marked Paid yet. Change the status on the Sales screen.' : 'No sales in these dates.'}
-                head={[report.monthly ? 'Month' : 'Day', 'Orders', 'Revenue', 'Cost', 'Profit']}
-                rows={report.buckets.map((b) => ({ key: b.key, cells: [bucketLabel(b.key), b.orders, amount(b.revenue), amount(b.cost), amount(b.profit)] }))}
-              />
-            </Section>
-            <Section title="Breakdown">
-              <div className="filters">
-                {TABS.map(([key, label]) => <button key={key} type="button" className={tab === key ? 'primary' : undefined} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
-                {tab === 'items' && (
-                  <select aria-label="Order items" value={metric} onChange={(e) => setMetric(e.target.value as keyof typeof METRICS)}>
-                    {Object.entries(METRICS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                  </select>
-                )}
-              </div>
-              {groupTable(breakdown, TABS.find(([key]) => key === tab)![1], report.revenue)}
-            </Section>
-            {flags.expenses && (
-              <Section title="Expenses by category" note={amount(report.expenses)}>
-                {!report.expenseCategories.length && <p className="muted">No expenses in these dates.</p>}
-                <ul>
-                  {report.expenseCategories.map((e) => (
-                    <li className="share" key={e.name}>
-                      <span>{e.name}</span>
-                      <span>{amount(e.total)} <small className="muted">{share(e.total, report.expenses)}</small></span>
-                      <progress max={report.expenses || 1} value={e.total} aria-hidden="true" />
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            )}
-            {unpaid && (
-              <Section title="Unpaid sales, all dates" note={amount(unpaid.total)}>
-                {unpaid.list.length > 0 && (
-                  <div className="grid stats">
-                    {unpaid.ages.map((a) => <Stat key={a.label} label={a.label} value={amount(a.total)} note={`${a.count} ${a.count === 1 ? 'sale' : 'sales'}`} />)}
-                  </div>
-                )}
-                <Table
-                  empty="Nothing waiting for payment."
-                  head={['Customer', 'Invoice', 'Days old', 'Amount']}
-                  rows={unpaid.list.map((v) => ({ key: v.invoiceNo, cells: [v.customer, v.invoiceNo, v.age, amount(v.total)] }))}
-                />
-              </Section>
-            )}
-            {consignors && (
-              <Section title="Owed to consignors, paid sales" note={`${amount(consignors.reduce((n, c) => n + c.open, 0))} still owed`}>
-                <Table
-                  empty="No consigned sales in these dates."
-                  head={['Consignor', 'Sales', 'Owed', 'Remitted', 'Still owed']}
-                  rows={consignors.map((c) => ({ key: c.name, cells: [c.name, amount(c.sales), amount(c.owed), amount(c.remitted), amount(c.open)] }))}
-                />
-              </Section>
-            )}
-            {stock && (
-              <Section title="Stock right now" note={`${stock.units} units, ${stock.soldOut} sold out`}>
-                <div className="grid stats">
-                  <Stat label="Your stock at cost" value={amount(stock.cost)} note="Money tied up" />
-                  <Stat label="Your stock at selling price" value={amount(stock.value)} note={`${amount(stock.value - stock.cost)} possible profit`} />
-                  {flags.consignment && <Stat label="Consigned stock" value={amount(stock.consigned)} note="At selling price" />}
-                </div>
-                <h3>Running low</h3>
-                <Table empty="Nothing is running low." head={['Item', 'Code', 'Left']} rows={stock.low.map((i) => ({ key: i.sku, cells: [i.name, i.sku, i.stock] }))} />
-                <h3>No sale in 60 days or more</h3>
-                <Table
-                  empty="No slow movers."
-                  head={['Item', 'Code', 'In stock', 'Days', 'Money tied up']}
-                  rows={stock.slow.map((i) => ({ key: i.sku, cells: [i.name, i.sku, i.stock, i.sold ? i.days : `${i.days}, never sold`, amount(i.tied)] }))}
-                />
-              </Section>
-            )}
-            {printing && <Print onDone={donePrinting}><PrintReport period={periodName} sheets={reportSheets(view)} /></Print>}
-          </>
-        );
-      })()}
+      {view && (
+        <>
+          {shown === 'overview' && <Overview report={view.report} before={view.before} range={dates.range} expenses={!!flags.expenses} />}
+          {shown === 'breakdown' && <Breakdown report={view.report} />}
+          {shown === 'unpaid' && view.unpaid && <Unpaid unpaid={view.unpaid} />}
+          {shown === 'consignors' && view.consignors && <Consignors list={view.consignors} onExcel={(name) => save(`Consignor report ${name}`, [{ name: 'Consignor report', rows: statementRows(statementOf(name)) }])} onPrint={(consignor) => setPrinting({ consignor })} />}
+          {shown === 'stock' && view.stock && <Stock stock={view.stock} consigned={!!flags.consignment} />}
+          {printing && <Print onDone={donePrinting}>{printing.consignor ? statement(printing.consignor) : <PrintReport period={periodName} sheets={reportSheets(view)} />}</Print>}
+        </>
+      )}
     </>
   );
 }

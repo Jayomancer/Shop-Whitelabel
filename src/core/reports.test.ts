@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from './items';
-import { consignorReport, percentChange, reportRange, salesReport, stockReport, unpaidReport } from './reports';
+import { chartBuckets, consignorReport, niceTop, percentChange, reportRange, shiftMonth, salesReport, stockReport, unpaidReport } from './reports';
 import { groupInvoices, type SaleRow } from './sales';
 import { columnName, crc32, sheetNames, toXlsx } from './xlsx';
 
@@ -20,6 +20,11 @@ describe('report dates', () => {
     expect(at('quarter').range).toEqual({ from: '2026-01-01', to: '2026-03-31' });
     expect(at('year').before).toEqual({ from: '2025-01-01', to: '2025-12-31' });
     expect(at('all').before).toBeNull();
+  });
+  it('takes a picked month and the one before it', () => {
+    expect(reportRange('month', '2026-01-15', custom, '2024-03')).toEqual({ range: { from: '2024-03-01', to: '2024-03-31' }, before: { from: '2024-02-01', to: '2024-02-29' } });
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
   });
   it('compares custom dates with the same number of days before', () => {
     expect(at('custom').before).toEqual({ from: '2026-10-22', to: '2026-10-31' });
@@ -61,8 +66,8 @@ describe('sales report', () => {
 describe('consignors and stock', () => {
   it('adds up what is still owed', () => {
     const consignment = { ...none, items: [{ sku: 'A', consignPercent: 80, supplierName: 'Jo' }] };
-    const list = consignorReport([row({ isConsigned: true, consignorPercent: 80 }), row({ id: 2, isConsigned: true, consignorPercent: 80, consignRemitted: true })], consignment, custom);
-    expect(list).toEqual([{ name: 'Jo', sales: 200, owed: 160, remitted: 80, open: 80 }]);
+    const list = consignorReport([row({ isConsigned: true, consignorPercent: 80 }), row({ id: 2, isConsigned: true, consignorPercent: 80, consignRemitted: true }), row({ id: 3, invoiceNo: 'INV-9', status: 'Reserved', isConsigned: true, consignorPercent: 80 })], consignment, custom);
+    expect(list).toEqual([{ name: 'Jo', sales: 200, owed: 160, remitted: 80, open: 80, pending: 80 }]);
   });
   it('separates own capital and finds slow movers', () => {
     const s = stockReport([item('A', { createdAt: '2026-01-01' }), item('B', { isConsigned: true }), item('C', { stock: 0 })], [], '2026-11-29');
@@ -81,5 +86,22 @@ describe('excel file', () => {
     const file = toXlsx([{ name: 'One', rows: [['Name', 'Total'], ['<=1+1> & "x"', 5]] }]);
     expect([...file.slice(0, 4)]).toEqual([0x50, 0x4b, 3, 4]);
     expect(new TextDecoder().decode(file)).toContain('&lt;=1+1&gt; &amp; &quot;x&quot;');
+  });
+});
+
+describe('report chart', () => {
+  const bucket = (key: string) => ({ key, orders: 1, revenue: 10, cost: 4, profit: 6 });
+  const month = { from: '2026-11-01', to: '2026-11-30' };
+  it('shows quiet days up to today', () => {
+    const all = chartBuckets({ monthly: false, buckets: [bucket('2026-11-02')] }, month, '2026-11-04');
+    expect(all.map((b) => [b.key, b.revenue])).toEqual([['2026-11-01', 0], ['2026-11-02', 10], ['2026-11-03', 0], ['2026-11-04', 0]]);
+  });
+  it('keeps later-dated sales, months and all time as they are', () => {
+    expect(chartBuckets({ monthly: false, buckets: [bucket('2026-11-05')] }, month, '2026-11-04')).toHaveLength(5);
+    expect(chartBuckets({ monthly: true, buckets: [bucket('2026-11')] }, month, '2026-11-04')).toHaveLength(1);
+    expect(chartBuckets({ monthly: false, buckets: [bucket('2026-11-02')] }, { from: '0000-01-01', to: '9999-12-31' }, '2026-11-04')).toHaveLength(1);
+  });
+  it('rounds the top of the scale up', () => {
+    expect([0, 7, 100, 128500, 3200].map(niceTop)).toEqual([1, 10, 100, 200000, 4000]);
   });
 });

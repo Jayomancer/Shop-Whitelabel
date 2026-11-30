@@ -91,7 +91,7 @@ export function Customers() {
         {data ? `${data.customers.length} saved` : 'People who buy from you'}
       </Banner>
       {overview && (
-        <div className="grid stats cust-stats">
+        <div className="grid stats compact-stats">
           <Stat label="Customers" value={String(overview.counts.all)} note={`${overview.counts.repeat} repeat ${overview.counts.repeat === 1 ? 'buyer' : 'buyers'}`} />
           <Stat label="Total paid" value={amount(overview.paid)} note="From saved customers" />
           <Stat label="Still to collect" value={amount(overview.owed)} note={`${overview.counts.unpaid} ${overview.counts.unpaid === 1 ? 'customer owes' : 'customers owe'}`} />

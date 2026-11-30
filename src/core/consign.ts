@@ -1,4 +1,5 @@
 /** Who is owed what for consigned goods. Uses the same cost rule as the reports. */
+import { showDate } from './dates';
 import { dayKey, isPaid, lineCost, type Consignment } from './finance';
 import { money, type SaleRow } from './sales';
 
@@ -70,6 +71,20 @@ export const inReport = (rows: ConsignRow[], consignor: string, from: string, to
     const day = dayKey(r.sale.date);
     return (!consignor || r.consignor === consignor) && (!from || day >= from) && (!to || day <= to);
   });
+
+/** One consignor's statement to send to them: every sale, then the totals. */
+export function statementRows(rows: ConsignRow[]): (string | number)[][] {
+  const [head, ...lines] = reportCsv(rows);
+  const sum = consignSummary(rows);
+  const line = (label: string, owed: number, share: number | '' = '') => ['', '', '', '', '', label, '', '', owed, share, ''];
+  return [
+    head!,
+    ...lines.map((cells) => [showDate(String(cells[0])), ...cells.slice(1)]),
+    line('Total, all sales', sum.owed, sum.shopShare),
+    line('Total, paid sales', sum.paidOwed),
+    line('Still owed (paid, not yet remitted)', sum.toRemit),
+  ];
+}
 
 export function reportCsv(rows: ConsignRow[]): (string | number)[][] {
   return [

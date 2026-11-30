@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consignRows, consignSummary, inReport, owedFor, reportCsv } from './consign';
+import { consignRows, consignSummary, inReport, owedFor, reportCsv, statementRows } from './consign';
 import { toCsv } from './csv';
 import type { Consignment } from './finance';
 import type { Item } from './items';
@@ -31,6 +31,11 @@ describe('consignment', () => {
     expect(inReport(rows, 'Jo', '2026-11-10', '2026-11-10')).toHaveLength(3);
     expect(inReport(rows, 'Jo', '2026-11-11', '')).toHaveLength(0);
     expect(reportCsv(rows)).toHaveLength(4);
+    const statement = statementRows(rows);
+    expect(statement).toHaveLength(7);
+    expect(statement[1]![0]).toMatch(/^\d\d\/\d\d\/\d{4}$/);
+    expect(statement.every((r) => r.length === 11)).toBe(true);
+    expect(statement.at(-1)![8]).toBe(consignSummary(rows).toRemit);
   });
   it('writes safe spreadsheet text', () => expect(toCsv([['=1+1', 'a,b', -5]])).toBe(`'=1+1,"a,b",-5`));
 });

@@ -8,6 +8,7 @@ import { money, type Invoice, type SaleRow } from './sales';
 export const REPORT_PERIODS = [
   ['this_month', 'This month'],
   ['last_month', 'Last month'],
+  ['month', 'Pick a month'],
   ['last_30', 'Last 30 days'],
   ['quarter', 'This quarter'],
   ['year', 'This year'],
@@ -26,12 +27,17 @@ function monthRange(year: number, month: number, months = 1): Range {
 const daysIn = (r: Range) => Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86400000) + 1;
 
 /** The dates chosen, and the earlier dates they are compared with (none for all time). */
-export function reportRange(period: ReportPeriod, today: string, custom: Range): { range: Range; before: Range | null } {
+export function reportRange(period: ReportPeriod, today: string, custom: Range, picked = today.slice(0, 7)): { range: Range; before: Range | null } {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7)) - 1;
   if (period === 'all') return { range: { from: '0000-01-01', to: '9999-12-31' }, before: null };
   if (period === 'this_month') return { range: monthRange(year, month), before: monthRange(year, month - 1) };
   if (period === 'last_month') return { range: monthRange(year, month - 1), before: monthRange(year, month - 2) };
+  if (period === 'month') {
+    const y = Number(picked.slice(0, 4));
+    const m = Number(picked.slice(5, 7)) - 1;
+    return { range: monthRange(y, m), before: monthRange(y, m - 1) };
+  }
   if (period === 'year') return { range: periodRange('yearly', today), before: monthRange(year - 1, 0, 12) };
   const range =
     period === 'quarter' ? monthRange(year, month - (month % 3), 3)
@@ -40,6 +46,9 @@ export function reportRange(period: ReportPeriod, today: string, custom: Range):
     : { from: custom.to, to: custom.from };
   return { range, before: { from: shiftDay(range.from, -daysIn(range)), to: shiftDay(range.from, -1) } };
 }
+
+/** The month a number of months before or after one written as yyyy-mm. */
+export const shiftMonth = (month: string, by: number) => monthRange(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by).from.slice(0, 7);
 
 export interface Group {
   name: string;
@@ -135,6 +144,30 @@ export function salesReport(invoices: Invoice[], expenses: Expense[], items: Ite
 }
 export type SalesReport = ReturnType<typeof salesReport>;
 
+/**
+ * The bars of the chart. Short periods show every day up to today, with or without sales,
+ * so quiet days are visible. Long periods and all time keep the days or months that sold.
+ */
+export function chartBuckets(report: Pick<SalesReport, 'monthly' | 'buckets'>, range: Range, today: string): SalesReport['buckets'] {
+  const to = range.to < today ? range.to : today;
+  if (report.monthly || !report.buckets.length || range.from > to || daysIn({ from: range.from, to }) > 62) return report.buckets;
+  const sold = new Map(report.buckets.map((b) => [b.key, b]));
+  // Sales dated after today are kept too.
+  const last = report.buckets.at(-1)!.key;
+  const end = last > to ? last : to;
+  return Array.from({ length: daysIn({ from: range.from, to: end }) }, (_, i) => {
+    const key = shiftDay(range.from, i);
+    return sold.get(key) ?? { key, orders: 0, revenue: 0, cost: 0, profit: 0 };
+  });
+}
+
+/** A round number at or above the biggest bar, for the top of the chart. */
+export function niceTop(value: number): number {
+  if (value <= 0) return 1;
+  const unit = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 4, 5, 10].map((step) => step * unit).find((top) => top >= value)!;
+}
+
 export const percentChange = (now: number, before: number): number | null => (before ? Math.round(((now - before) / Math.abs(before)) * 100) : null);
 
 /** Everything not yet paid, whatever dates are chosen. Oldest first. */
@@ -157,16 +190,18 @@ export function unpaidReport(invoices: Invoice[], today: string) {
   };
 }
 
-/** What consignors are owed from paid sales in the dates. */
+/** What consignors are owed from paid sales in the dates, and what still waits for the buyer to pay. */
 export function consignorReport(sales: SaleRow[], consignment: Consignment, range: Range) {
-  const map = new Map<string, { name: string; sales: number; owed: number; remitted: number; open: number }>();
-  const rows: ConsignRow[] = consignRows(sales, consignment).filter((r) => r.paid && inRange(range)(dayKey(r.sale.date)));
+  const map = new Map<string, { name: string; sales: number; owed: number; remitted: number; open: number; pending: number }>();
+  const rows: ConsignRow[] = consignRows(sales, consignment).filter((r) => inRange(range)(dayKey(r.sale.date)));
   for (const r of rows) {
-    const c = map.get(r.consignor) ?? { name: r.consignor, sales: 0, owed: 0, remitted: 0, open: 0 };
-    c.sales = money(c.sales + r.price);
-    c.owed = money(c.owed + r.owed);
-    if (r.remitted) c.remitted = money(c.remitted + r.owed);
-    c.open = money(c.owed - c.remitted);
+    const c = map.get(r.consignor) ?? { name: r.consignor, sales: 0, owed: 0, remitted: 0, open: 0, pending: 0 };
+    if (r.paid) {
+      c.sales = money(c.sales + r.price);
+      c.owed = money(c.owed + r.owed);
+      if (r.remitted) c.remitted = money(c.remitted + r.owed);
+      c.open = money(c.owed - c.remitted);
+    } else c.pending = money(c.pending + r.owed);
     map.set(r.consignor, c);
   }
   return [...map.values()].sort((a, b) => b.open - a.open);
