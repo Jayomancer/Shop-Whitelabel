@@ -25,6 +25,8 @@ export const FEATURES = {
   referrals: { label: 'Referrals', step: 4, ready: true },
   trade: { label: 'Trade offers', step: 4, ready: true },
   live: { label: 'Live selling', step: 4, ready: true },
+  liveprice: { label: 'One selling price per customer in live selling', step: 4, ready: true },
+  sellrequests: { label: 'Sell-for-me requests from the online store (beta)', step: 4, ready: true },
   money: { label: 'Money tracker', step: 4, ready: true },
   itempicker: { label: 'Item list pop-up in point of sale', step: 4, ready: true },
   poscost: { label: 'Cost and profit in point of sale (not shown to cashiers)', step: 4, ready: true },

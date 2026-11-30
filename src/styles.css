@@ -724,3 +724,17 @@ table.plain .sum td { font-weight: 700; }
   .sales-table .s-actions button { flex: 1; margin: 0; }
 }
 @media (max-width: 700px) { .sales-bar .segmented { flex: 1 0 100%; } }
+/* One selling price for a customer */
+.who-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px; border-bottom: 1px solid var(--line); }
+.who-price label { display: flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 700; }
+.pos > #cart .who-price .claim-price input { width: 120px; }
+.who-price small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pos > #cart .who-price button { padding: 2px 10px; font-size: var(--fs-caption); border-radius: 99px; }
+.photos img.sell-photo { width: 140px; height: 140px; object-fit: contain; border-radius: 8px; background: var(--brand-soft); }
+/* The store's top buttons keep their words on one line and move under the name on small screens. */
+.shopfront > header > button { white-space: nowrap; }
+@media (max-width: 520px) {
+  .shopfront > header { flex-wrap: wrap; }
+  .shopfront > header > div { flex: 1 1 100%; }
+  .shopfront > header > button { flex: 1; }
+}

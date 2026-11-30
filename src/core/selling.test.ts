@@ -3,8 +3,7 @@ import { consignRows, consignSummary, inReport, owedFor, reportCsv } from './con
 import { toCsv } from './csv';
 import type { Consignment } from './finance';
 import type { Item } from './items';
-import { addClaim, batchPayload, batchProblem, claimGroups, liveRow, liveSettings, sessionTotal, stillFree } from './live';
-import { newMiners } from './live';
+import { addClaim, batchPayload, batchProblem, claimGroups, liveRow, liveSettings, newMiners, priceCustomer, sessionTotal, stillFree, usualPrices, usualTotal } from './live';
 import { linkStats, readReferral, rewardState, rewardWarning, slowSkus, suggestCode, type Conversion } from './referrals';
 import type { SaleRow } from './sales';
 import { facebookLink, isRepeat, tradeProblem, waitingDays, type Trade } from './trade';
@@ -125,5 +124,24 @@ describe('second miners', () => {
   it('lists only names that are new, once each', () => {
     const rows = [{ secondMiner: ' Dina ' }, { secondMiner: 'dina' }, { secondMiner: 'ANA' }, { secondMiner: '' }];
     expect(newMiners(rows, ['Ana'])).toEqual(['Dina']);
+  });
+});
+
+describe('one selling price per customer', () => {
+  const stock = (sku: string, price: number) => ({ sku, name: sku, price, stock: 5, photos: [] }) as unknown as Parameters<typeof addClaim>[1];
+  let rows = addClaim([], stock('a', 300), { customer: 'Ana', liveCode: '' }).rows;
+  rows = addClaim(rows, stock('b', 100), { customer: 'Ana', liveCode: '' }).rows;
+  rows = addClaim(rows, stock('c', 50), { customer: 'Ben', liveCode: '' }).rows;
+
+  it('shares the price by usual price and leaves other customers alone', () => {
+    const priced = priceCustomer(rows, 'Ana', 300);
+    expect(priced.map((r) => r.price)).toEqual([225, 75, 50]);
+    expect(usualTotal(priced, 'Ana')).toBe(400);
+  });
+
+  it('shares again from the usual prices, to the exact cent, and can undo', () => {
+    const twice = priceCustomer(priceCustomer(rows, 'Ana', 0), 'Ana', 100);
+    expect(twice.map((r) => r.price)).toEqual([75, 25, 50]);
+    expect(usualPrices(twice, 'Ana').map((r) => r.price)).toEqual([300, 100, 50]);
   });
 });

@@ -11,7 +11,10 @@ import { Dialog } from './ui/Dialog';
 import { useDarkMode } from './ui/dark-mode';
 import { Offline } from './ui/Offline';
 import { MenuIcon } from './ui/MenuIcon';
-import { useNewTrades } from './ui/use-new-trades';
+import { useNewCount } from './ui/use-new-count';
+import { countNewSellRequests } from './data/sell';
+import { countNewTrades } from './data/trade';
+import { SellRequests } from './pages/SellRequests';
 import { loadWorkspace, type Workspace } from './data/api';
 import { supabase } from './data/supabase';
 import { Consignment } from './pages/Consignment';
@@ -84,7 +87,8 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   const canDarken = typeof state === 'object' && !!state?.flags.darkmode && !onStore;
   const [dark, toggleDark] = useDarkMode(canDarken);
   useEffect(() => setPanel(null), [location.pathname]);
-  const newTrades = useNewTrades(typeof state === 'object' && !!state?.flags.trade && !onStore, location.pathname);
+  const newTrades = useNewCount(typeof state === 'object' && !!state?.flags.trade && !onStore, location.pathname, countNewTrades);
+  const newSells = useNewCount(typeof state === 'object' && !!state?.flags.sellrequests && state.role !== 'cashier' && !onStore, location.pathname, countNewSellRequests);
 
   const signOut = (
     <button
@@ -125,7 +129,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   // Staff can look at the store, and shared product links (/?p=...) open it.
   if (onStore) {
-    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} trade={state.flags.trade} live={state.flags.live} referrals={state.flags.referrals} extras={state.flags.storeextras} staff />;
+    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} sell={state.flags.sellrequests} trade={state.flags.trade} live={state.flags.live} referrals={state.flags.referrals} extras={state.flags.storeextras} staff />;
   }
 
   // A screen shows when its feature is switched on. Cashiers see only their account under Settings.
@@ -138,6 +142,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     { path: '/orders', label: 'Orders', show: state.flags.sales, element: <Orders /> },
     { path: '/live', label: 'Live selling', show: state.flags.live, element: <Live /> },
     { path: '/trade-offers', label: 'Trade offers', show: state.flags.trade, element: <Trades /> },
+    { path: '/sell-requests', label: 'Sell requests', show: state.role !== 'cashier' && state.flags.sellrequests, element: <SellRequests /> },
     { path: '/referrals', label: 'Referrals', show: state.role !== 'cashier' && state.flags.referrals, element: <Referrals /> },
     { path: '/consignment', label: 'Consignment', show: state.role !== 'cashier' && state.flags.consignment, element: <Consignment /> },
     { path: '/customers', label: 'Customers', show: state.flags.customers, element: <Customers /> },
@@ -159,6 +164,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
         {icon(entry)}
         {pages.find((p) => p.path === entry)!.label}
         {entry === '/trade-offers' && newTrades > 0 && <span className="count" aria-label={`${newTrades} new`}>{newTrades}</span>}
+        {entry === '/sell-requests' && newSells > 0 && <span className="count" aria-label={`${newSells} new`}>{newSells}</span>}
       </NavLink>
     ),
   );

@@ -13,7 +13,9 @@ import { LiveButton } from './LiveButton';
 import { ProductDialog } from './ProductDialog';
 import { Picks, ProductList } from './ProductList';
 import { useReferral } from './use-referral';
+import { SellForm } from './SellForm';
 import { StoreCart } from './StoreCart';
+import { Dialog } from '../ui/Dialog';
 import { storePayment } from '../core/payment';
 import { presetStyle } from '../core/presets';
 import { words } from '../core/wording';
@@ -47,6 +49,8 @@ interface Props {
   wishlist: boolean;
   changes: boolean;
   trade?: boolean;
+  /** Visitors may ask the shop to sell an item for them. */
+  sell?: boolean;
   live?: boolean;
   referrals?: boolean;
   staff: boolean;
@@ -56,7 +60,7 @@ interface Props {
   preview?: Json;
 }
 
-export function Store({ wishlist, changes, trade = false, live = false, referrals = false, staff, extras = true, preview }: Props) {
+export function Store({ wishlist, changes, sell = false, trade = false, live = false, referrals = false, staff, extras = true, preview }: Props) {
   const { data: published } = useLoad(loadSettings);
   const config = preview ?? published ?? {};
   const w = words(config, shop.name);
@@ -127,6 +131,14 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
       else next.delete('p');
       return next;
     }, { replace: true });
+  // The form has its own address (?sell=1), so the shop can share a link to it.
+  const selling = (on: boolean) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (on) next.set('sell', '1');
+      else next.delete('sell');
+      return next;
+    }, { replace: true });
   const add = (p: Product) => setCart((c) => setQuantity(c, p, (c.find((r) => r.sku === p.sku)?.quantity ?? 0) + 1));
 
   return (
@@ -137,6 +149,7 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
           <img src={shop.logo} alt="" />
           <strong>{shop.name}</strong>
         </div>
+        {sell && <button onClick={() => selling(true)}>Sell with us</button>}
         <button onClick={() => setPanel('track')}>Track order</button>
         <button className="accent" onClick={() => setPanel('cart')}>Cart ({count})</button>
       </header>
@@ -233,6 +246,11 @@ export function Store({ wishlist, changes, trade = false, live = false, referral
       )}
       {count > 0 && !panel && <button className="primary floating-cart" onClick={() => { show(null); setPanel('cart'); }}>View cart ({count}), {amount(lines.reduce((s, l) => s + l.total, 0))}</button>}
       {live && !panel && !preview && <LiveButton config={config} />}
+      {sell && !preview && params.get('sell') && (
+        <Dialog title="Sell your item with us" onClose={() => selling(false)}>
+          <SellForm onDone={() => selling(false)} />
+        </Dialog>
+      )}
       {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} words={w} payment={storePayment(config)} remember={extras} onTrack={() => setPanel('track')} onClose={() => setPanel(null)} />}
       {panel === 'track' && <TrackDialog words={w} changes={changes} onClose={() => setPanel(null)} />}
     </div>

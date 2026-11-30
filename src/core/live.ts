@@ -12,6 +12,8 @@ export interface LiveRow {
   price: number;
   discountType: DiscountType;
   discountValue: number;
+  /** The usual price, kept so a customer's selling price can be shared out and undone. */
+  listPrice?: number;
 }
 
 /** A new row keeps the live code of the one before it. */
@@ -45,7 +47,7 @@ export function newMiners(rows: { secondMiner: string }[], known: string[]): str
 /** One more piece of a stock item for the customer, at its usual price. */
 export function addClaim(rows: LiveRow[], item: Item, who: Pick<LiveRow, 'customer' | 'liveCode'>): { rows: LiveRow[]; problem: string } {
   if (claimed(rows, item.sku) >= item.stock) return { rows, problem: item.stock > 0 ? `All ${item.stock} of ${item.name} are claimed.` : `${item.name} is out of stock.` };
-  const row = { ...liveRow(who.liveCode), customer: sameCustomer(rows, who.customer), sku: item.sku, itemName: item.name, price: Number(item.price) };
+  const row = { ...liveRow(who.liveCode), customer: sameCustomer(rows, who.customer), sku: item.sku, itemName: item.name, price: Number(item.price), listPrice: Number(item.price) };
   return { rows: [...rows.filter((r) => !isBlankRow(r)), row], problem: '' };
 }
 
@@ -133,7 +135,33 @@ export function splitPrice(total: number, weights: number[]): number[] {
 /** One row per item of a bundle, each with its share of the price. */
 export function bundleRows(items: Item[], total: number, who: Pick<LiveRow, 'customer' | 'liveCode' | 'secondMiner'>): LiveRow[] {
   const prices = splitPrice(total, items.map((i) => Number(i.price)));
-  return items.map((item, i) => ({ ...liveRow(), ...who, sku: item.sku, itemName: item.name, price: prices[i]! }));
+  return items.map((item, i) => ({ ...liveRow(), ...who, sku: item.sku, itemName: item.name, price: prices[i]!, listPrice: Number(item.price) }));
+}
+
+/** What a claim usually costs. Claims typed by hand start from the price first entered. */
+const usualPrice = (r: LiveRow) => r.listPrice ?? (r.price >= 0 ? r.price : 0);
+const claimsOf = (rows: LiveRow[], customer: string) => rows.filter((r) => !isBlankRow(r) && r.customer.trim() === customer);
+
+/** What a customer's claims would cost at their usual prices. */
+export const usualTotal = (rows: LiveRow[], customer: string) => money(claimsOf(rows, customer).reduce((sum, r) => sum + usualPrice(r), 0));
+
+/**
+ * Gives one customer's claims a single selling price. Each item takes a share by its usual price,
+ * so the shares add up exactly, and earlier discounts on those items are dropped.
+ */
+export function priceCustomer(rows: LiveRow[], customer: string, total: number): LiveRow[] {
+  const mine = claimsOf(rows, customer);
+  const shares = splitPrice(total, mine.map(usualPrice));
+  return rows.map((r) => {
+    const i = mine.indexOf(r);
+    return i < 0 ? r : { ...r, listPrice: usualPrice(r), price: shares[i]!, discountType: 'none', discountValue: 0 };
+  });
+}
+
+/** Puts a customer's claims back to their usual prices. */
+export function usualPrices(rows: LiveRow[], customer: string): LiveRow[] {
+  const mine = claimsOf(rows, customer);
+  return rows.map((r) => (mine.includes(r) ? { ...r, price: usualPrice(r), discountType: 'none', discountValue: 0 } : r));
 }
 
 export const isBlankRow = (r: LiveRow) => !used(r);

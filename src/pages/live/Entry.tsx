@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { cartProfit, lineFor, lineProfit } from '../../core/cart';
 import type { Item } from '../../core/items';
-import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, newMiners, rowTotal, sameCustomer, sessionTotal, stillFree, type LiveRow } from '../../core/live';
+import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, newMiners, priceCustomer, rowTotal, sameCustomer, sessionTotal, stillFree, usualPrices, usualTotal, type LiveRow } from '../../core/live';
 import { today, toStoredDate, type Line, type SaleRow } from '../../core/sales';
 import { listItems } from '../../data/api';
 import { recordBatch } from '../../data/live';
@@ -18,6 +18,7 @@ import { Shelf } from '../pos/Shelf';
 import { ClaimLine } from './ClaimLine';
 import { CustomerBox } from './CustomerBox';
 import { CustomerList } from './CustomerList';
+import { CustomerPrice } from './CustomerPrice';
 import { useCustomerMarks } from './customer-marks';
 import { CustomItem } from './CustomItem';
 
@@ -145,14 +146,14 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
     setProblem('');
   }
 
-  function newBatch() {
+  function clearAll() {
     const was = rows;
     setRows([]);
     setCustomer('');
     setChoosing(false);
     setInvoices([]);
     setProblem('');
-    setRemoved({ id: Date.now(), text: 'Started a new batch', undo: () => { setRows((now) => [...was, ...now]); setCustomer((now) => now || customer); } });
+    setRemoved({ id: Date.now(), text: 'Cleared the batch', undo: () => { setRows((now) => [...was, ...now]); setCustomer((now) => now || customer); } });
   }
 
   async function submit(e: FormEvent) {
@@ -203,7 +204,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           <div className="cart-head">
             <h2>Live batch</h2>
             {rows.length > 0 && <span className="count">{rows.length} {rows.length === 1 ? 'claim' : 'claims'}</span>}
-            <button type="button" className="with-icon" disabled={!rows.length && !customer} title="Clear the list and start again" onClick={newBatch}><MenuIcon name="plus" />New batch</button>
+            {rows.length > 0 && <button type="button" onClick={clearAll}>Clear all</button>}
           </div>
           <div className="cart-top">
             {!narrow && picker}
@@ -223,6 +224,9 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
             )}
             {who && (
               <CustomerBox name={who} mark={mark(who)} count={active?.lines.length ?? 0} total={active?.total ?? 0}>
+                {flags.liveprice && active && (
+                  <CustomerPrice key={who} name={who} total={active.total} usual={usualTotal(rows, who)} onPrice={(price) => setRows((all) => priceCustomer(all, who, price))} onUsual={() => setRows((all) => usualPrices(all, who))} />
+                )}
                 <ul className="cart-lines">
                   {active?.lines.map(({ row, index }) => {
                     const line = showCost ? asLine(row) : null;
@@ -306,7 +310,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           customer={who}
           onClose={() => setAdding(null)}
           onAdd={(itemName, price) => {
-            setRows([...rows, { ...liveRow(code.trim()), customer: who, itemName, price }]);
+            setRows([...rows, { ...liveRow(code.trim()), customer: who, itemName, price, listPrice: price }]);
             setProblem('');
             setAdding(null);
           }}
