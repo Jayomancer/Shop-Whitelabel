@@ -19,6 +19,8 @@ import { ItemPicker } from './pos/ItemPicker';
 import { CartLine } from './pos/CartLine';
 import { DateInput } from '../ui/DateInput';
 import { SearchBox } from '../ui/SearchBox';
+import { LayoutSwitch } from '../ui/LayoutSwitch';
+import { ItemRows } from './pos/ItemRows';
 
 export const CART_KEY = 'pos-cart';
 /** How many items the sales screen can list at once. */
@@ -57,6 +59,7 @@ export function Pos() {
     return PAGE_SIZES.includes(kept) ? kept : 24;
   });
   const [limit, setLimit] = useState(size);
+  const [asTable, setAsTable] = useState(() => readDevice<string>('posLayout', 'cards') === 'table');
   const [customer, setCustomer] = useState('');
   const [status, setStatus] = useState<SaleStatus>('Reserved');
   const [date, setDate] = useState(today);
@@ -186,6 +189,7 @@ export function Pos() {
   const split = flags.consignment && role !== 'cashier' ? consignSplit(cart) : null;
   const showCost = flags.poscost && role !== 'cashier';
   const earned = cartProfit(cart);
+  const table = flags.postable && asTable;
 
   return (
     <>
@@ -264,6 +268,7 @@ export function Pos() {
             <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('posSize', next); }}>
               {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
             </select>
+            {flags.postable && <LayoutSwitch table={asTable} onChange={(next) => { setAsTable(next); writeDevice('posLayout', next ? 'table' : 'cards'); }} />}
             {flags.itempicker && (
               <button type="button" className="with-icon" disabled={!data} onClick={() => setPicking(true)}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
@@ -274,7 +279,8 @@ export function Pos() {
           </form>
           {!data && !loadError && <p className="muted">Loading items…</p>}
           {data && !shown.length && <p className="muted">No items in stock match.</p>}
-          <ul className="products">
+          {table && shown.length > 0 && <ItemRows items={shown} showCost={showCost} onAdd={add} />}
+          {!table && <ul className="products">
             {shown.map((item) => (
               <li key={item.sku}>
                 <button type="button" className="card product" onClick={() => add(item)}>
@@ -287,7 +293,7 @@ export function Pos() {
                 </button>
               </li>
             ))}
-          </ul>
+          </ul>}
           {found.length > 0 && (
             <div className="row">
               <small className="muted">Showing {shown.length} of {found.length} in stock</small>

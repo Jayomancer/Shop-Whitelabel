@@ -51,6 +51,11 @@ export async function loadConsignors() {
     items.push(...rows.map((r) => ({ sku: String(r.sku), supplierName: String(r.supplierName ?? ''), consigned: !!r.consigned })));
     if (rows.length < 1000) break;
   }
+  return { items, defaults: await loadConsignorDefaults() };
+}
+
+/** Each consignor's usual share, by name. */
+export async function loadConsignorDefaults(): Promise<Record<string, number>> {
   const saved = check(await supabase.from('settings').select('value').eq('key', 'consignorDefaults').maybeSingle());
   let defaults: Record<string, number> = {};
   try {
@@ -59,7 +64,7 @@ export async function loadConsignors() {
   } catch {
     /* An unreadable setting counts as empty. */
   }
-  return { items, defaults };
+  return defaults;
 }
 
 /** Puts the new name on every item that had the old one. */

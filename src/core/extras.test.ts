@@ -3,7 +3,7 @@ import { parseCsv, toCsv } from './csv';
 import { readExpenseLines } from './expense-lines';
 import { itemHints } from './hints';
 import { itemRows, planImport, readImport } from './item-import';
-import { nextTypeSku, type Item } from './items';
+import { nextTypeNumber, supplierCount, supplierNames, takenCode, typeCodes, usualType, type Item } from './items';
 import { bundleRows, splitPrice } from './live';
 import { keepOwnScreens } from './page';
 import { publicMethods, readMethods, storePayment, tidyDisclaimer, withPayment } from './payment';
@@ -99,7 +99,23 @@ describe('bundles, codes and many expenses', () => {
     expect(splitPrice(10, [0, 0])).toEqual([5, 5]);
     expect(bundleRows([item(), item({ sku: 'B' })], 300, { customer: 'Sam', liveCode: 'L1', secondMiner: '' }).map((r) => r.price)).toEqual([150, 150]);
   });
-  it('numbers item codes by type', () => expect(nextTypeSku('AB', ['AB-2', 'ab-10', 'ABC-99', 'AB-x'])).toBe('AB-11'));
+  it('numbers item codes by type', () => expect(nextTypeNumber('AB', ['AB-2', 'ab-10', 'ABC-99', 'AB-x'])).toBe(11));
+  it('numbers each piece and spots a taken code', () => {
+    expect(typeCodes('J08', 5, 3)).toEqual(['J08-5', 'J08-6', 'J08-7']);
+    expect(takenCode(['J08-5', 'J08-6'], [{ sku: 'j08-6' }])).toEqual({ sku: 'j08-6' });
+    expect(takenCode(['J08-5'], [{ sku: 'J08-50' }])).toBeUndefined();
+  });
+  it('knows the usual code type of a category', () => {
+    const of = (...skus: string[]) => skus.map((sku) => ({ sku, category: 'Cards' }));
+    expect(usualType('Cards', of('A-1', 'A-2', 'A-3', 'B-1'), ['A', 'B'])).toBe('A');
+    expect(usualType('Cards', of('A-1', 'A-2'), ['A', 'B'])).toBe('');
+    expect(usualType('Cards', of('A-1', 'A-2', 'B-1'), ['A', 'B'])).toBe('');
+  });
+  it('lists each supplier once and counts their items', () => {
+    const items = [{ supplierName: 'Ana ' }, { supplierName: 'ana' }, { supplierName: '' }];
+    expect(supplierNames(items, ['Ben', 'ANA'])).toEqual(['Ana', 'Ben']);
+    expect(supplierCount(items, 'ANA')).toBe(2);
+  });
   it('reads expense lines', () => {
     const read = readExpenseLines('Rent, 5,000\nWater, bill, ₱300.50\n\noops\nX, 0');
     expect(read.rows).toEqual([{ description: 'Rent', amount: 5000 }, { description: 'Water, bill', amount: 300.5 }]);

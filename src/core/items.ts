@@ -44,12 +44,42 @@ export function itemProblem(item: Item): string {
   return '';
 }
 
-/** The next free number for a code type, e.g. "AB" gives AB-4 after AB-3. */
-export function nextTypeSku(type: string, existing: string[]): string {
+/** The next free number for a code type, e.g. "AB" gives 4 after AB-3. */
+export function nextTypeNumber(type: string, existing: string[]): number {
   const start = `${type}-`.toLowerCase();
   const last = existing.reduce((max, sku) => {
     const rest = sku.toLowerCase().startsWith(start) ? sku.slice(start.length) : '';
     return /^\d+$/.test(rest) ? Math.max(max, Number(rest)) : max;
   }, 0);
-  return `${type}-${last + 1}`;
+  return last + 1;
 }
+
+/** Codes counting up from a number, one for each piece: AB-4, AB-5, AB-6. */
+export const typeCodes = (type: string, start: number, count: number) => Array.from({ length: count }, (_, i) => `${type}-${start + i}`);
+
+/** The first of these codes that an item already has, with that item. */
+export function takenCode<T extends { sku: string }>(codes: string[], items: T[]): T | undefined {
+  const wanted = new Set(codes.map((c) => c.toLowerCase()));
+  return items.find((i) => wanted.has(i.sku.toLowerCase()));
+}
+
+/** The code type most items of a category use: at least 3 of them, and 7 in 10. */
+export function usualType(category: string, items: { sku: string; category: string }[], types: string[]): string {
+  const here = items.filter((i) => i.category === category);
+  const counts = types.map((type) => [type, here.filter((i) => i.sku.toLowerCase().startsWith(`${type}-`.toLowerCase())).length] as const);
+  const total = counts.reduce((sum, [, n]) => sum + n, 0);
+  const [best, n] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return total >= 3 && n / total >= 0.7 ? best : '';
+}
+
+/** Supplier and consignor names for the drop-down, one spelling each. */
+export function supplierNames(items: { supplierName: string }[], more: string[] = []): string[] {
+  const names = new Map<string, string>();
+  for (const name of [...items.map((i) => i.supplierName), ...more].map((n) => n.trim()).filter(Boolean)) {
+    if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** How many items name this supplier or consignor. */
+export const supplierCount = (items: { supplierName: string }[], name: string) => items.filter((i) => i.supplierName.trim().toLowerCase() === name.trim().toLowerCase()).length;

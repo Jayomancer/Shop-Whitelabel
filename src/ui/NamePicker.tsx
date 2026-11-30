@@ -112,7 +112,7 @@ export function NamePicker({ label, hideLabel, note, value, onChange, options, r
                 </li>
               ))}
             </ul>
-            {isNew && <small className="muted">New name: "{search}"</small>}
+            {isNew && <small className="muted">New name "{search}" is added when you save.</small>}
             {!shown.length && !isNew && <small className="muted">No saved names yet. Type one.</small>}
             {found.length > MOST && <small className="muted">Type to see more names.</small>}
           </div>

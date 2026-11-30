@@ -24,6 +24,7 @@ import { ShrinkPhotos } from './inventory/ShrinkPhotos';
 import { SearchBox } from '../ui/SearchBox';
 import { MenuIcon } from '../ui/MenuIcon';
 import { MoreMenu } from '../ui/MoreMenu';
+import { LayoutSwitch } from '../ui/LayoutSwitch';
 
 /** How many items can be listed at once. */
 const PAGE_SIZES = [24, 50, 100, 200];
@@ -159,6 +160,7 @@ export function Inventory() {
         <select aria-label="Items to show" value={size} onChange={(e) => { const next = Number(e.target.value); setSize(next); setLimit(next); writeDevice('inventorySize', next); }}>
           {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
         </select>
+        <LayoutSwitch table={view.layout === 'table'} tableTitle="Edit in a table" onChange={(table) => change({ layout: table ? 'table' : 'cards' })} />
         <button type="button" className="with-icon" disabled={!query && !filterCount} title="Clear the search and filters" onClick={() => { setQuery(''); change({ category: '', supplier: '', stock: '', consigned: '' }); }}>
           <MenuIcon name="grid" />View all items
         </button>
@@ -174,10 +176,6 @@ export function Inventory() {
         </select>
         <span className="spacer" />
         <button className="with-icon" disabled={!shown.length} aria-pressed={!!picked} onClick={() => { bulk.clear(); setPicked(picked ? null : []); }}><MenuIcon name="select" />{picked ? 'Stop selecting' : 'Select'}</button>
-        <div className="segmented" role="group" aria-label="Layout">
-          <button type="button" className="with-icon" aria-pressed={view.layout !== 'table'} onClick={() => change({ layout: 'cards' })}><MenuIcon name="grid" />Cards</button>
-          <button type="button" className="with-icon" aria-pressed={view.layout === 'table'} title="Edit in a table" onClick={() => change({ layout: 'table' })}><MenuIcon name="table" />Table</button>
-        </div>
         <MoreMenu>
           <button className="with-icon" disabled={!items} onClick={() => setImporting(true)}><MenuIcon name="import" />Import items</button>
           <button className="with-icon" disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}><MenuIcon name="download" />Download list</button>
@@ -256,7 +254,7 @@ export function Inventory() {
           />
         )
       ) : (
-        <ul className="products">
+        <ul className="products compact">
           {page.map((item) => (
             <li className="card product" key={item.sku}>
               {item.photos[0] ? (
@@ -265,9 +263,11 @@ export function Inventory() {
                 <div className="no-photo">No photo</div>
               )}
               <strong>{item.name}</strong>
-              <small className="muted">{[item.sku, item.category, item.condition].filter(Boolean).join(', ')}</small>
-              <span className="price">{amount(item.price)}</span>
-              <small>{item.stock > 0 ? `${item.stock} in stock` : 'Out of stock'}</small>
+              <small className="muted meta" title={[item.sku, item.category, item.condition].filter(Boolean).join(', ')}>{[item.sku, item.category, item.condition].filter(Boolean).join(', ')}</small>
+              <span className="price-line">
+                <span className="price">{amount(item.price)}</span>
+                <small className={item.stock > 0 ? 'muted' : 'error'}>{item.stock > 0 ? `${item.stock} left` : 'Sold out'}</small>
+              </span>
               {picked ? (
                 <label className="check"><input type="checkbox" checked={picked.includes(item.sku)} onChange={() => toggle(item.sku)} />Select</label>
               ) : (

@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
 import { itemHints } from '../core/hints';
-import { CONDITIONS, itemProblem, MAX_PHOTOS, nextTypeSku, suggestSku, type Item } from '../core/items';
+import { itemProblem, MAX_PHOTOS, nextTypeNumber, suggestSku, supplierCount, supplierNames, takenCode, typeCodes, usualType, type Item } from '../core/items';
 import { createItem, createItems, deleteItem, updateItem, uploadPhoto } from '../data/api';
+import { loadConsignorDefaults } from '../data/consign';
+import { readDevice, writeDevice } from '../ui/device';
+import { NamePicker } from '../ui/NamePicker';
+import { useLoad } from '../ui/use-load';
+import { CodeFields } from './inventory/CodeFields';
+import { ConditionField } from './inventory/ConditionField';
 import { separatePieces } from '../core/inventory-view';
 import { useApp } from '../ui/app-context';
 import { Dialog } from '../ui/Dialog';
@@ -26,8 +32,16 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
   const [form, setForm] = useState<Item>(
     () => item ?? { sku: '', name: '', category: usualCategory || (categories[0] ?? ''), costPrice: NaN, price: NaN, stock: 1, isConsigned: false, supplierName: '', consignPercent: null, description: '', condition: '', photos: [], extraCategories: [] },
   );
-  const [type, setType] = useState('');
-  const [separate, setSeparate] = useState(false);
+  const types = [...skuTypes].sort((a, b) => a.localeCompare(b));
+  // The type used last time is chosen again.
+  const [type, setType] = useState(() => {
+    const last = readDevice<string>('codeType', '');
+    return item ? '' : types.includes(last) ? last : (types[0] ?? '');
+  });
+  // null follows the next free number.
+  const [typedNumber, setNumber] = useState<string | null>(null);
+  const [oneCode, setOneCode] = useState(false);
+  const { data: shares } = useLoad(loadConsignorDefaults);
   const [pics, setPics] = useState<Pic[]>(() => (item?.photos ?? []).map((url) => ({ url })));
   const [adjusting, setAdjusting] = useState<Pic | null>(null);
   const [error, setError] = useState('');
@@ -40,6 +54,17 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
   const options = [...new Set([...categories, form.category, ...(form.extraCategories ?? [])])].filter(Boolean);
   const extra = (form.extraCategories ?? []).filter((c) => c !== form.category);
   const hints = !item && flags.smarthints ? itemHints({ ...form, photos: pics.map((p) => p.url) }, items, options, amount) : [];
+  const skus = items.map((i) => i.sku);
+  const names = supplierNames(items, flags.consignment ? Object.keys(shares ?? {}) : []);
+  const pieces = !item && !oneCode && Number.isInteger(form.stock) && form.stock > 1 ? form.stock : 1;
+  const digits = typedNumber ?? (type ? String(nextTypeNumber(type, skus)) : '');
+  const numbered = !item && type && /^[1-9]\d*$/.test(digits) ? typeCodes(type, Number(digits), Math.min(pieces, 100)) : [];
+  const taken = takenCode(numbered, items);
+  const habit = !item && type && flags.smarthints ? usualType(form.category, items, types) : '';
+  const pickType = (next: string) => {
+    setType(next);
+    setNumber(null);
+  };
 
   async function run(action: () => Promise<string>) {
     setBusy(true);
@@ -54,23 +79,37 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const next = { ...form, sku: item ? item.sku : form.sku.trim() || suggestSku(form.category, items.map((i) => i.sku)) };
+    if (!item && type && !numbered.length) return setError('Enter a whole number for the item code, 1 or more.');
+    const typed = form.sku.trim() || suggestSku(form.category, skus);
+    const supplier = form.supplierName.trim();
+    const next = {
+      ...form,
+      sku: item ? item.sku : (numbered[0] ?? typed),
+      // A name already in use keeps its first spelling.
+      supplierName: names.find((n) => n.toLowerCase() === supplier.toLowerCase()) ?? supplier,
+    };
     const problem = itemProblem(next);
     if (problem) return setError(problem);
     if (pics.length > MAX_PHOTOS) return setError(`An item can have up to ${MAX_PHOTOS} pictures.`);
-    if (!item && separate && next.stock > 100) return setError('Give separate codes to up to 100 pieces at a time.');
-    if (!item && items.some((i) => i.sku.toLowerCase() === next.sku.toLowerCase())) return setError(`Item code ${next.sku} already exists.`);
+    if (pieces > 100) return setError('Give separate codes to up to 100 pieces at a time, or keep them under one code.');
+    const used = item ? undefined : (taken ?? takenCode([next.sku], items));
+    if (used) return setError(`Item code ${used.sku} is already used by ${used.name}.`);
     void run(async () => {
       const photos: string[] = [];
       for (const pic of pics) photos.push(pic.file ? await uploadPhoto(pic.file, next.sku) : pic.url);
       const saved = { ...next, photos };
-      if (item) await updateItem(saved, item.stock);
-      else if (separate && saved.stock > 1) {
-        const pieces = separatePieces(saved, items.map((i) => i.sku));
-        await createItems(pieces);
-        return `${pieces.length} items added, ${pieces[0]!.sku} to ${pieces.at(-1)!.sku}.`;
-      } else await createItem(saved);
-      return `${saved.name} was ${item ? 'saved' : 'added'}.`;
+      if (item) {
+        await updateItem(saved, item.stock);
+        return `${saved.name} was saved.`;
+      }
+      if (types.length) writeDevice('codeType', type);
+      if (pieces > 1) {
+        const each = numbered.length ? numbered.map((sku) => ({ ...saved, sku, stock: 1 })) : separatePieces(saved, skus);
+        await createItems(each);
+        return `${each.length} items added, ${each[0]!.sku} to ${each.at(-1)!.sku}.`;
+      }
+      await createItem(saved);
+      return `${saved.name} was added as ${saved.sku}.`;
     });
   }
 
@@ -95,22 +134,11 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
       <form className="stack" onSubmit={submit}>
         <label>Name<input required value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
         <div className="fields">
-          {!item && skuTypes.length > 0 && (
-            <label>
-              Code type
-              <select
-                value={type}
-                onChange={(e) => {
-                  setType(e.target.value);
-                  set('sku', e.target.value ? nextTypeSku(e.target.value, items.map((i) => i.sku)) : '');
-                }}
-              >
-                <option value="">Automatic</option>
-                {skuTypes.map((t) => <option key={t}>{t}</option>)}
-              </select>
-            </label>
+          {item ? (
+            <label>Item code<input value={form.sku} disabled /></label>
+          ) : (
+            <CodeFields types={types} type={type} number={digits} code={form.sku} onType={pickType} onNumber={setNumber} onCode={(sku) => set('sku', sku)} />
           )}
-          <label>Item code<input value={form.sku} disabled={!!item} placeholder="Filled in if left empty" onChange={(e) => set('sku', e.target.value)} /></label>
           <label>
             Category
             <select value={form.category} onChange={(e) => set('category', e.target.value)}>
@@ -120,12 +148,26 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
           {number('Cost', 'costPrice')}
           {number('Selling price', 'price')}
           {number('Stock', 'stock')}
-          <label>Condition<input list="conditions" maxLength={40} value={form.condition} onChange={(e) => set('condition', e.target.value)} /></label>
-          <datalist id="conditions">{CONDITIONS.map((c) => <option key={c} value={c} />)}</datalist>
-          <label>Supplier or consignor<input value={form.supplierName} onChange={(e) => set('supplierName', e.target.value)} /></label>
+          <ConditionField value={form.condition} onChange={(condition) => set('condition', condition)} />
+          {flags.supplierlist ? (
+            <NamePicker label="Supplier or consignor" options={names} note={(name) => { const n = supplierCount(items, name); return `${n} ${n === 1 ? 'item' : 'items'}`; }} value={form.supplierName} onChange={(name) => set('supplierName', name)} />
+          ) : (
+            <label>Supplier or consignor<input value={form.supplierName} onChange={(e) => set('supplierName', e.target.value)} /></label>
+          )}
         </div>
+        {!item && types.length === 0 && <small className="muted">To number items like J08-1, add a code type in Settings, under Categories.</small>}
+        {taken && <p className="error" role="alert">{taken.sku} is already used by {taken.name}.</p>}
+        {!taken && numbered.length > 0 && (
+          <p className="success" role="status">{numbered.length > 1 ? `${numbered.length} codes will be added: ${numbered[0]} to ${numbered.at(-1)}.` : `${numbered[0]} is available.`}</p>
+        )}
+        {habit && habit !== type && (
+          <div className="row hint">
+            <span>Items in {form.category} usually use code type {habit}.</span>
+            <button type="button" onClick={() => pickType(habit)}>Use {habit}</button>
+          </div>
+        )}
         {!item && form.stock > 1 && (
-          <label className="check"><input type="checkbox" checked={separate} onChange={(e) => setSeparate(e.target.checked)} />Give each piece its own code</label>
+          <label className="check"><input type="checkbox" checked={oneCode} onChange={(e) => setOneCode(e.target.checked)} />Keep all {form.stock} pieces under one code</label>
         )}
         {options.length > 1 && (
           <details>
