@@ -65,7 +65,7 @@ export function SellRequests() {
               {r.details && <small className="clamp">{r.details}</small>}
             </div>
             <span className="price">{amount(Number(r.asking))}</span>
-            <span className={r.status === 'new' ? 'tag ready' : 'tag'}>{r.movedSku ? 'In inventory' : title(r.status)}</span>
+            <span className={r.status === 'new' ? 'tag ready' : 'tag'}>{r.movedSku ? 'In inventory' : r.removedSku ? 'Item deleted' : title(r.status)}</span>
             <button type="button" onClick={() => setOpen(r.id)}>Open</button>
           </li>
         ))}
@@ -110,7 +110,7 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
         onClose={() => setMoving(false)}
         onMoved={(sku, added) => {
           setMoving(false);
-          void act(() => updateSellRequest(r.id, { status: 'accepted', moved_sku: sku }), added);
+          void act(() => updateSellRequest(r.id, { status: 'accepted', moved_sku: sku, removed_sku: '' }), added);
         }}
       />
     );
@@ -123,7 +123,8 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
         {photos.error && <p className="error">Photos could not be loaded.</p>}
         {!!photos.data?.length && <div className="photos">{photos.data.map((url, i) => <img key={i} className="sell-photo" src={url} alt={`Photo ${i + 1}`} />)}</div>}
         <dl>
-          <dt>Price they want</dt><dd>{amount(Number(r.asking))}</dd>
+          <dt>They want to receive</dt><dd>{amount(Number(r.asking))}</dd>
+          <dt>Category</dt><dd>{r.category || 'Not given'}</dd>
           <dt>Condition</dt><dd>{r.condition || 'Not given'}</dd>
         </dl>
         {r.details && <p className="description">{r.details}</p>}
@@ -143,7 +144,10 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
         {r.movedSku ? (
           <p className="success">Added to inventory as {r.movedSku}. <Link to="/inventory">Open Inventory</Link></p>
         ) : (
-          <button type="button" className="accent" disabled={busy || !photos.data} onClick={() => void accept()}>{r.status === 'accepted' ? 'Fill in details and move to inventory' : 'Accept request'}</button>
+          <>
+            {r.removedSku && <p className="hint warn" role="status">{r.removedSku} was deleted from inventory. You can move this request there again.</p>}
+            <button type="button" className="accent" disabled={busy || !photos.data} onClick={() => void accept()}>{r.removedSku ? 'Move to inventory again' : r.status === 'accepted' ? 'Fill in details and move to inventory' : 'Accept request'}</button>
+          </>
         )}
         <Status message={message} />
         <div className="actions">
@@ -159,6 +163,7 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
 function MoveForm({ request: r, photos, onClose, onMoved }: { request: SellRequest; photos: string[]; onClose: () => void; onMoved: (sku: string, message: string) => void }) {
   const { categories } = useApp();
   const { data: items, error, reload } = useLoad(listItems);
+  const all = [...new Set([...categories, ...(items ?? []).flatMap(itemCategories)])].filter(Boolean);
   const [files] = useState(() => photos.map((url, i) => pictureFile(url, `photo-${i + 1}`)));
   if (!items) {
     return (
@@ -171,14 +176,14 @@ function MoveForm({ request: r, photos, onClose, onMoved }: { request: SellReque
     <ItemForm
       item={null}
       items={items}
-      categories={[...new Set([...categories, ...items.flatMap(itemCategories)])].filter(Boolean)}
+      categories={all}
       onClose={onClose}
       onSaved={(message, skus) => onMoved(skus[0]!, message)}
       start={{
-        values: sellItemValues(r),
+        values: sellItemValues(r, all),
         files,
         title: 'Move to inventory',
-        note: `${r.name} asked for ${amount(Number(r.asking))}. Check the details. For Cost, enter what you will pay them. If you pay a percentage instead, enter 0 and fill in their share %.`,
+        note: `${r.name} wants to receive ${amount(Number(r.asking))}, filled in as Cost. Set your selling price and check the other details.`,
         saveLabel: 'Move to inventory',
       }}
     />

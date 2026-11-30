@@ -248,7 +248,7 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
       {live && !panel && !preview && <LiveButton config={config} />}
       {sell && !preview && params.get('sell') && (
         <Dialog title="Sell your item with us" onClose={() => selling(false)}>
-          <SellForm onDone={() => selling(false)} />
+          <SellForm categories={categories} onDone={() => selling(false)} />
         </Dialog>
       )}
       {panel === 'cart' && <StoreCart cart={cart} products={products ?? []} onCart={setCart} onProducts={setFresh} words={w} payment={storePayment(config)} remember={extras} onTrack={() => setPanel('track')} onClose={() => setPanel(null)} />}

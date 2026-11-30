@@ -5,11 +5,12 @@ import { submitSellRequest } from '../data/sell';
 import { currencySymbol } from '../ui/money';
 import { shrinkImage } from '../ui/shrink-image';
 
-const EMPTY = { item: '', condition: '', asking: '', details: '', name: '', phone: '', facebook: '' };
+const EMPTY = { item: '', category: '', condition: '', asking: '', details: '', name: '', phone: '', facebook: '' };
 
 /** A visitor asks the shop to sell an item for them. No sign-in is needed. */
-export function SellForm({ onDone }: { onDone: () => void }) {
+export function SellForm({ categories, onDone }: { categories: string[]; onDone: () => void }) {
   const [fields, setFields] = useState(EMPTY);
+  const choices = [...new Set([...categories, 'Other'])];
   const [photos, setPhotos] = useState<string[]>([]);
   const [trap, setTrap] = useState('');
   const [problem, setProblem] = useState('');
@@ -62,9 +63,16 @@ export function SellForm({ onDone }: { onDone: () => void }) {
       <p>Tell us about your item. If we can sell it for you, we will contact you to agree on the terms.</p>
       <label>What is the item?<input required maxLength={120} {...field('item')} /></label>
       <div className="fields">
+        <label>
+          Category
+          <select required {...field('category')}>
+            <option value="" disabled>Choose one</option>
+            {choices.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
         <label>Condition (optional)<input maxLength={60} placeholder="Brand new, used…" {...field('condition')} /></label>
-        <label>Price you want ({currencySymbol})<input required type="number" min="1" step="0.01" inputMode="decimal" {...field('asking')} /></label>
       </div>
+      <label>How much do you want to receive? ({currencySymbol})<input required type="number" min="1" step="0.01" inputMode="decimal" {...field('asking')} /></label>
       <label>Details (optional)<textarea rows={3} maxLength={1000} placeholder="Age, what is included, any damage" {...field('details')} /></label>
       {photos.length < SELL_PHOTOS && <label>Photos (up to {SELL_PHOTOS})<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { void addPhotos(e.target.files); e.target.value = ''; }} /></label>}
       {photos.length > 0 && (

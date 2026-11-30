@@ -10,9 +10,10 @@ export interface SellSubmission {
   phone: string;
   facebook: string;
   item: string;
+  category: string;
   condition: string;
   details: string;
-  /** What the owner hopes to get. */
+  /** What the visitor wants to receive: the shop's cost. */
   asking: number;
   /** JPEG pictures as data: addresses. */
   photos: string[];
@@ -26,6 +27,7 @@ export interface SellRequest {
   phone: string;
   facebook: string;
   item: string;
+  category: string;
   condition: string;
   details: string;
   asking: number;
@@ -33,13 +35,18 @@ export interface SellRequest {
   note: string;
   /** The item code it was added to inventory as, or empty. */
   movedSku: string;
+  /** The code it had, when that item was later deleted from inventory. */
+  removedSku: string;
 }
 
-/** What the shop already knows, ready for the owner to complete. Cost is left for the owner. */
-export function sellItemValues(r: SellRequest) {
+/** What the shop already knows, ready for the owner to complete. The selling price is left for the owner. */
+export function sellItemValues(r: SellRequest, categories: string[]) {
+  const category = categories.find((c) => c.toLowerCase() === r.category.trim().toLowerCase());
   return {
     name: r.item,
-    price: Number(r.asking),
+    ...(category && { category }),
+    costPrice: Number(r.asking),
+    price: NaN,
     condition: r.condition,
     description: r.details,
     isConsigned: true,
@@ -57,7 +64,8 @@ export function pictureFile(dataUrl: string, name: string): File {
 /** Why the form cannot be sent, or an empty string. The database checks the same things. */
 export function sellProblem(s: SellSubmission): string {
   if (s.item.trim().length < 2) return 'Enter the item you want us to sell.';
-  if (!(s.asking > 0)) return 'Enter the price you want for it.';
+  if (!s.category.trim()) return 'Choose a category.';
+  if (!(s.asking > 0)) return 'Enter how much you want to receive.';
   if (s.asking > 10000000) return 'That price is too high for this form. Please message us instead.';
   if (s.name.trim().length < 2) return 'Enter your name.';
   if (s.phone.replace(/\D/g, '').length < 7 && s.facebook.trim().length < 3) return 'Add a phone number or your Facebook name so we can reach you.';
