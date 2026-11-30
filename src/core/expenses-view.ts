@@ -52,14 +52,31 @@ export function customerMatches(filter: CustomerFilter, s: CustomerStats): boole
 export function customerOverview(customers: Customer[], stats: Map<string, CustomerStats>) {
   const counts: Record<CustomerFilter, number> = { all: customers.length, unpaid: 0, repeat: 0, none: 0 };
   let owed = 0;
+  let paid = 0;
   let top: { name: string; paid: number } | null = null;
   for (const c of customers) {
     const s = statsFor(stats, c);
     for (const f of ['unpaid', 'repeat', 'none'] as const) if (customerMatches(f, s)) counts[f] += 1;
     owed = money(owed + s.unpaid);
+    paid = money(paid + s.paid);
     if (s.paid > 0 && (!top || s.paid > top.paid)) top = { name: c.name, paid: s.paid };
   }
-  return { counts, owed, top };
+  return { counts, owed, paid, top };
+}
+
+export const CUSTOMER_SORTS = { name: 'Name', orders: 'Most orders', paid: 'Highest spending', unpaid: 'Highest unpaid', last: 'Latest purchase' } as const;
+export type CustomerSort = keyof typeof CUSTOMER_SORTS;
+
+/** Names run A to Z and the other columns biggest or latest first. Reversing flips that. Ties stay in name order. */
+export function sortCustomers(customers: Customer[], stats: Map<string, CustomerStats>, sort: CustomerSort, reversed = false): Customer[] {
+  const flip = reversed ? -1 : 1;
+  return [...customers].sort((a, b) => {
+    const byName = a.name.localeCompare(b.name);
+    if (sort === 'name') return byName * flip;
+    const x = statsFor(stats, a);
+    const y = statsFor(stats, b);
+    return (sort === 'last' ? y.last.localeCompare(x.last) : y[sort] - x[sort]) * flip || byName;
+  });
 }
 
 /** A number that a phone can dial, or an empty string. */

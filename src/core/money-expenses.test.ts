@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byCategory, customerOverview, dialNumber, profitCards } from './expenses-view';
+import { byCategory, customerOverview, dialNumber, profitCards, sortCustomers } from './expenses-view';
 import { customerStats, moneySummary, type Consignment, type Expense, type Movement } from './finance';
 import { accountUse, CASH, categoriesFor, moveAccount, nameProblem, readMoneyConfig, usualSavings } from './money-config';
 import { groupInvoices, type SaleRow } from './sales';
@@ -38,8 +38,18 @@ describe('customer cards', () => {
     const stats = customerStats(groupInvoices([row({}), row({ id: 2, invoiceNo: 'B', status: 'Pending', totalPrice: 50 })]));
     const person = (name: string) => ({ name, phone: '', email: '', address: '', notes: '' });
     expect(customerOverview([person('ana '), person('Ben')], stats)).toEqual({
-      counts: { all: 2, unpaid: 1, repeat: 1, none: 1 }, owed: 50, top: { name: 'ana ', paid: 100 },
+      counts: { all: 2, unpaid: 1, repeat: 1, none: 1 }, owed: 50, paid: 100, top: { name: 'ana ', paid: 100 },
     });
+  });
+  it('sorts by a column, reverses it and keeps ties in name order', () => {
+    const stats = customerStats(groupInvoices([row({ customerName: 'Cara' }), row({ id: 2, invoiceNo: 'B', customerName: 'Ben', date: '2026-11-09', totalPrice: 20 })]));
+    const people = ['Dan', 'Ben', 'Ana', 'Cara'].map((name) => ({ name, phone: '', email: '', address: '', notes: '' }));
+    const names = (...args: [Parameters<typeof sortCustomers>[2], boolean?]) => sortCustomers(people, stats, ...args).map((c) => c.name);
+    expect(names('name')).toEqual(['Ana', 'Ben', 'Cara', 'Dan']);
+    expect(names('name', true)).toEqual(['Dan', 'Cara', 'Ben', 'Ana']);
+    expect(names('paid')).toEqual(['Cara', 'Ben', 'Ana', 'Dan']);
+    expect(names('paid', true)).toEqual(['Ana', 'Dan', 'Ben', 'Cara']);
+    expect(names('last')).toEqual(['Ben', 'Cara', 'Ana', 'Dan']);
   });
   it('only dials real numbers', () => {
     expect(dialNumber('+63 917-123 4567')).toBe('+639171234567');
