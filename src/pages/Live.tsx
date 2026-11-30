@@ -10,7 +10,6 @@ import { MenuIcon } from '../ui/MenuIcon';
 import { Status } from '../ui/Status';
 import { useLoad } from '../ui/use-load';
 import { Entry } from './live/Entry';
-import { LiveSales } from './live/LiveSales';
 import { Video } from './live/Video';
 
 async function load() {
@@ -18,30 +17,26 @@ async function load() {
   return { items, customers, sales, config };
 }
 
-type Tab = 'entry' | 'sales' | 'video';
-
 export function Live() {
   const { role } = useApp();
   const { data, error, reload } = useLoad(load);
-  const [tab, setTab] = useState<Tab>('entry');
-  const tabs: [Tab, string, string][] = [['entry', 'New batch', 'plus'], ['sales', 'Live sales', '/sales']];
-  if (role !== 'cashier') tabs.push(['video', 'Facebook Live', '/live']);
+  // Facebook Live settings take the place of the batch while switched on. Cashiers cannot change them.
+  const [video, setVideo] = useState(false);
   const count = orderCounts(groupInvoices(data?.sales ?? []));
 
   return (
     <>
       <Banner
         title="Live selling"
-        actions={tabs.map(([key, name, icon]) => (
-          <button type="button" key={key} className="button with-icon" aria-pressed={tab === key} onClick={() => setTab(key)}><MenuIcon name={icon} />{name}</button>
-        ))}
+        actions={role !== 'cashier' && (
+          <button type="button" className="button with-icon" aria-pressed={video} onClick={() => setVideo(!video)}><MenuIcon name="/live" />Facebook Live</button>
+        )}
       >
         Choose who is claiming, then tap their items.
       </Banner>
-      <Status error={error} loading={!data && tab !== 'entry'} onRetry={reload} />
-      {tab === 'entry' && <Entry items={data?.items ?? []} customers={data?.customers ?? []} sales={data?.sales ?? []} count={count} ready={!!data} failed={!!error} reload={reload} />}
-      {data && tab === 'sales' && <LiveSales sales={data.sales} items={data.items} reload={reload} />}
-      {data && tab === 'video' && <Video initial={liveSettings(data.config)} reload={reload} />}
+      <Status error={error} loading={!data && video} onRetry={reload} />
+      {!video && <Entry items={data?.items ?? []} customers={data?.customers ?? []} sales={data?.sales ?? []} count={count} ready={!!data} failed={!!error} reload={reload} />}
+      {data && video && <Video initial={liveSettings(data.config)} reload={reload} />}
     </>
   );
 }

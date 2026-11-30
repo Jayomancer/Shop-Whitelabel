@@ -31,6 +31,17 @@ export function sameCustomer(rows: LiveRow[], name: string): string {
   return rows.find((r) => r.customer.trim().toLowerCase() === typed.toLowerCase())?.customer.trim() ?? typed;
 }
 
+/** The second miners of a batch that are not on the customer list yet, each once. */
+export function newMiners(rows: { secondMiner: string }[], known: string[]): string[] {
+  const seen = new Set(known.map((n) => n.trim().toLowerCase()));
+  return rows.flatMap((r) => {
+    const name = r.secondMiner.trim();
+    if (!name || seen.has(name.toLowerCase())) return [];
+    seen.add(name.toLowerCase());
+    return [name];
+  });
+}
+
 /** One more piece of a stock item for the customer, at its usual price. */
 export function addClaim(rows: LiveRow[], item: Item, who: Pick<LiveRow, 'customer' | 'liveCode'>): { rows: LiveRow[]; problem: string } {
   if (claimed(rows, item.sku) >= item.stock) return { rows, problem: item.stock > 0 ? `All ${item.stock} of ${item.name} are claimed.` : `${item.name} is out of stock.` };

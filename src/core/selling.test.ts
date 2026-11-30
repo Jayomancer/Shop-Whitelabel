@@ -4,6 +4,7 @@ import { toCsv } from './csv';
 import type { Consignment } from './finance';
 import type { Item } from './items';
 import { addClaim, batchPayload, batchProblem, claimGroups, liveRow, liveSettings, sessionTotal, stillFree } from './live';
+import { newMiners } from './live';
 import { linkStats, readReferral, rewardState, rewardWarning, slowSkus, suggestCode, type Conversion } from './referrals';
 import type { SaleRow } from './sales';
 import { facebookLink, isRepeat, tradeProblem, waitingDays, type Trade } from './trade';
@@ -117,5 +118,12 @@ describe('trade offers', () => {
     expect(facebookLink('facebook.com/ana')).toBe('https://facebook.com/ana');
     expect(facebookLink('https://evil.example/ana')).toBe('');
     expect(facebookLink('Ana Cruz')).toBe('');
+  });
+});
+
+describe('second miners', () => {
+  it('lists only names that are new, once each', () => {
+    const rows = [{ secondMiner: ' Dina ' }, { secondMiner: 'dina' }, { secondMiner: 'ANA' }, { secondMiner: '' }];
+    expect(newMiners(rows, ['Ana'])).toEqual(['Dina']);
   });
 });

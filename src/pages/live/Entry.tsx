@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { cartProfit, lineFor, lineProfit } from '../../core/cart';
 import type { Item } from '../../core/items';
-import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, rowTotal, sameCustomer, sessionTotal, stillFree, type LiveRow } from '../../core/live';
+import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, newMiners, rowTotal, sameCustomer, sessionTotal, stillFree, type LiveRow } from '../../core/live';
 import { today, toStoredDate, type Line, type SaleRow } from '../../core/sales';
 import { listItems } from '../../data/api';
 import { recordBatch } from '../../data/live';
@@ -81,6 +82,8 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   const who = sameCustomer(rows, customer);
   const mark = useCustomerMarks(groups.map((g) => g.customer));
   const active = groups.find((g) => g.customer === who);
+  // A second miner can be a saved customer or anyone already in this batch.
+  const minerNames = [...customers, ...newMiners(rows.map((r) => ({ secondMiner: r.customer })), customers)];
 
   // True while a name is being picked, so the name box stays open while typing.
   const [choosing, setChoosing] = useState(false);
@@ -142,12 +145,14 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
     setProblem('');
   }
 
-  function clearAll() {
+  function newBatch() {
     const was = rows;
     setRows([]);
     setCustomer('');
+    setChoosing(false);
+    setInvoices([]);
     setProblem('');
-    setRemoved({ id: Date.now(), text: 'Cleared the batch', undo: () => { setRows((now) => [...was, ...now]); setCustomer((now) => now || customer); } });
+    setRemoved({ id: Date.now(), text: 'Started a new batch', undo: () => { setRows((now) => [...was, ...now]); setCustomer((now) => now || customer); } });
   }
 
   async function submit(e: FormEvent) {
@@ -160,7 +165,9 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
       const fresh = await listItems();
       const wrong = batchProblem(rows, fresh);
       if (wrong) throw new Error(wrong);
-      const done = await recordBatch(batchPayload(rows, fresh), toStoredDate(date));
+      // A known second miner keeps the saved spelling; a new one joins the customer list.
+      const named = rows.map((r) => ({ ...r, secondMiner: minerNames.find((n) => n.trim().toLowerCase() === r.secondMiner.trim().toLowerCase()) ?? r.secondMiner }));
+      const done = await recordBatch(batchPayload(named, fresh), toStoredDate(date), newMiners(named, minerNames));
       setInvoices(done);
       setRows([]);
       setCustomer('');
@@ -196,7 +203,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           <div className="cart-head">
             <h2>Live batch</h2>
             {rows.length > 0 && <span className="count">{rows.length} {rows.length === 1 ? 'claim' : 'claims'}</span>}
-            {rows.length > 0 && <button type="button" onClick={clearAll}>Clear all</button>}
+            <button type="button" className="with-icon" disabled={!rows.length && !customer} title="Clear the list and start again" onClick={newBatch}><MenuIcon name="plus" />New batch</button>
           </div>
           <div className="cart-top">
             {!narrow && picker}
@@ -206,7 +213,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
             </div>
           </div>
           <div className="cart-body">
-            {invoices.length > 0 && <p className="success" role="status">Saved as reserved: {invoices.join(', ')}. Mark them paid under Live sales.</p>}
+            {invoices.length > 0 && <p className="success" role="status">Saved as reserved: {invoices.join(', ')}. {flags.sales && <>Mark them paid in <Link to="/sales?type=live">Sales</Link>.</>}</p>}
             {!rows.length && !who && (
               <div className="cart-empty">
                 <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 12h.01M8.5 15.5a5 5 0 010-7M15.5 8.5a5 5 0 010 7M5.5 18.5a9 9 0 010-13M18.5 5.5a9 9 0 010 13" strokeLinecap="round" /></svg>
@@ -224,6 +231,8 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
                         key={`${index}-${row.sku}-${row.itemName}`}
                         row={row}
                         batchCode={code.trim()}
+                        names={minerNames}
+                        count={count}
                         photo={items.find((i) => i.sku === row.sku)?.photos[0]}
                         cost={line ? lineProfit(line) ?? undefined : undefined}
                         onChange={(patch) => setRows((all) => all.map((r, i) => (i === index ? { ...r, ...patch } : r)))}

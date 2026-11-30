@@ -4,7 +4,7 @@ import { matches } from '../core/format';
 const MOST = 50;
 
 /** A name box with a drop-down of saved names. A new name can simply be typed. */
-export function NamePicker({ label, hideLabel, note, value, onChange, options, required, maxLength = 120 }: {
+export function NamePicker({ label, hideLabel, note, value, onChange, options, required, autoFocus, maxLength = 120 }: {
   label: string;
   /** The label then shows inside the empty box instead of above it. */
   hideLabel?: boolean;
@@ -14,6 +14,7 @@ export function NamePicker({ label, hideLabel, note, value, onChange, options, r
   onChange: (name: string) => void;
   options: string[];
   required?: boolean;
+  autoFocus?: boolean;
   maxLength?: number;
 }) {
   const id = useId();
@@ -72,6 +73,7 @@ export function NamePicker({ label, hideLabel, note, value, onChange, options, r
           aria-label={hideLabel ? label : undefined}
           placeholder={hideLabel ? `${label}: choose or type` : 'Choose or type a name'}
           required={required}
+          autoFocus={autoFocus}
           maxLength={maxLength}
           value={value}
           onFocus={show}

@@ -8,7 +8,7 @@ describe('downloads', () => {
   const invoices = groupInvoices([{ id: 1, invoiceNo: 'I-1', date: '2026-01-02', customerName: 'Ana', sku: 'a', itemName: 'Bag', quantity: 2, totalCost: 50, totalPrice: 90, status: 'Paid', comments: '' } as never]);
   it('leaves costs out for cashiers', () => {
     expect(salesRows(invoices, false)[0]).not.toContain('Total cost');
-    expect(salesRows(invoices, true)[1]).toEqual(['2026-01-02', 'I-1', 'Ana', 'a', 'Bag', 2, 90, 50, 'Paid', '']);
+    expect(salesRows(invoices, true)[1]).toEqual(['2026-01-02', 'I-1', 'Ana', 'a', 'Bag', 2, 90, 50, 'Paid', '', '', '']);
   });
   it('lists customers without purchases', () => {
     expect(customerRows([{ name: 'Bo', phone: '', email: '', address: '', notes: '' }], new Map())[1]).toEqual(['Bo', '', '', '', '', 0, 0, 0, '']);

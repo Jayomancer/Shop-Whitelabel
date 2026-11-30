@@ -3,9 +3,11 @@ import { loadPageConfig } from './pages';
 import { supabase } from './supabase';
 
 /** Saves one reserved invoice per customer. The database saves every row or none. */
-export async function recordBatch(rows: ReturnType<typeof batchPayload>, date: string): Promise<string[]> {
+export async function recordBatch(rows: ReturnType<typeof batchPayload>, date: string, miners: string[] = []): Promise<string[]> {
   const { data, error } = await supabase.rpc('record_batch_transactions', { p_tx_mode: 'Live', p_items: rows, p_date: date });
   if (error) throw new Error(error.message);
+  // The sales are saved by now, so a name that cannot be added is not worth failing over.
+  if (miners.length) await supabase.from('customers').upsert(miners.map((name) => ({ name })), { onConflict: 'name', ignoreDuplicates: true });
   return (data as { invoiceNos: string[] }).invoiceNos;
 }
 

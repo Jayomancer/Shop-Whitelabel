@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { rowTotal, type LiveRow } from '../../core/live';
 import type { DiscountType } from '../../core/sales';
 import { amount, currencySymbol } from '../../ui/money';
+import { NamePicker } from '../../ui/NamePicker';
 
 const value = (n: number) => (Number.isNaN(n) ? '' : n);
 
 /** One claimed item: its live price, discount, second miner and live code. */
-export function ClaimLine({ row, batchCode, photo, cost, onChange, onRemove }: {
+export function ClaimLine({ row, batchCode, photo, cost, names, count, onChange, onRemove }: {
   row: LiveRow;
+  /** Names offered for the second miner. */
+  names: string[];
+  count: (name: string) => string;
   /** The code typed for the whole batch; a line only shows its own when it differs. */
   batchCode: string;
   photo?: string;
@@ -47,7 +51,7 @@ export function ClaimLine({ row, batchCode, photo, cost, onChange, onRemove }: {
         </div>
         {more ? (
           <div className="claim-more">
-            <input maxLength={120} autoFocus aria-label={`Second miner for ${row.itemName}`} placeholder="2nd miner" value={row.secondMiner} onChange={(e) => onChange({ secondMiner: e.target.value })} />
+            <NamePicker label="2nd miner" hideLabel autoFocus options={names} note={count} value={row.secondMiner} onChange={(secondMiner) => onChange({ secondMiner })} />
             <input maxLength={40} aria-label={`Live code for ${row.itemName}`} placeholder="Live code" value={row.liveCode} onChange={(e) => onChange({ liveCode: e.target.value })} />
           </div>
         ) : (
