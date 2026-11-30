@@ -3,7 +3,7 @@ import { consignSplit, restoreLine } from './cart';
 import { resolveFlags } from './features';
 import { invoiceFileName, layoutInvoice, wrap } from './invoice-layout';
 import { jpegToPdf } from './pdf';
-import { groupInvoices, type Line, type SaleRow } from './sales';
+import { groupInvoices, invoiceSums, type Line, type SaleRow } from './sales';
 
 const line = (patch: Partial<Line>): Line => ({ sku: 'a', name: 'A', quantity: 1, unitPrice: 100, unitCost: 40, discountType: 'none', discountValue: 0, isConsigned: true, consignorPercent: 70, ...patch });
 
@@ -32,6 +32,15 @@ describe('invoice download', () => {
         .marks.flatMap((m) => (m.kind === 'text' ? [m.text] : []));
     expect(texts('Reserved')).toEqual(expect.arrayContaining(['2 × Phone', 'Total', '50', 'GCash - Shop 09']));
     expect(texts('Paid')).not.toContain('Payment');
+  });
+  it('works each discount back from the saved total', () => {
+    const row = (id: number, totalPrice: number, discountType: string, discountVal: number) => ({ id, invoiceNo: 'INV-2', date: '2026-11-01', customerName: 'Ana', sku: `S${id}`, itemName: 'Bag', quantity: 1, totalPrice, status: 'Paid', comments: '', discountType, discountVal }) as SaleRow;
+    const invoice = groupInvoices([row(1, 90, 'percent', 10), row(2, 80, 'fixed', 20), row(3, 50, 'none', 0), row(4, 0, 'percent', 100)])[0]!;
+    const sums = invoiceSums(invoice);
+    expect([sums.subtotal, sums.discount, invoice.total]).toEqual([250, 30, 220]);
+    expect(sums.lines.map((l) => l.discount)).toEqual([10, 20, 0, 0]);
+    const texts = layoutInvoice({ invoice, info: null, shopName: 'S', date: 'd', amount: String, measure: (t) => t.length, top: 0 }).marks.flatMap((m) => (m.kind === 'text' ? [m.text] : []));
+    expect(texts).toEqual(expect.arrayContaining(['Subtotal', '250', '-30', 'S1 • 10% off, 10 off', 'S3']));
   });
   it('names files safely', () => {
     expect(invoiceFileName('2026-11-29', 'A/na: "C"', 'INV-1')).toBe('2026-11-29_Ana C_INV-1');

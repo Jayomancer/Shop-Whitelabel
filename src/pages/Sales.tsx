@@ -21,6 +21,7 @@ import { InvoiceDialog } from './InvoiceDialog';
 import { DateInput } from '../ui/DateInput';
 import { SearchBox } from '../ui/SearchBox';
 import { Stat } from '../ui/Status';
+import { InvoiceView } from './sales/InvoiceView';
 import { SaleList } from './sales/SaleList';
 
 export function Sales() {
@@ -52,9 +53,11 @@ export function Sales() {
   const [code, setCode] = useState('');
   const [limit, setLimit] = useState(50);
   const [selected, setSelected] = useState<Invoice | null>(null);
+  const [editing, setEditing] = useState<Invoice | null>(null);
   const [receipt, setReceipt] = useState<{ invoice: Invoice; info: ReceiptInfo | null } | null>(null);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const donePrinting = useCallback(() => setReceipt(null), []);
 
   const all = data?.invoices ?? [];
@@ -67,6 +70,13 @@ export function Sales() {
   const sum = salesSummary(found);
   const many = (n: number) => `${n} ${n === 1 ? 'invoice' : 'invoices'}`;
   const hasLive = flags.live || all.some((i) => i.rows.some((r) => r.txMode === 'Live'));
+
+  async function refresh() {
+    setRefreshing(true);
+    setMessage(null);
+    await reload();
+    setRefreshing(false);
+  }
 
   async function change(invoice: Invoice, next: SaleStatus) {
     if (next === 'Voided' && !window.confirm(`Void ${invoice.invoiceNo}? Its items go back into stock and any linked online order is cancelled. This cannot be undone.`)) return;
@@ -101,7 +111,12 @@ export function Sales() {
     <>
       <Banner
         title="Sales"
-        actions={flags.exports && <button type="button" className="button with-icon" disabled={!shown.length} onClick={() => downloadCsv('sales', salesRows(shown, role !== 'cashier'))}><MenuIcon name="download" />Download</button>}
+        actions={
+          <>
+            <button type="button" className="button" disabled={busy !== '' || refreshing} onClick={() => void refresh()}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+            {flags.exports && <button type="button" className="button with-icon" disabled={!shown.length} onClick={() => downloadCsv('sales', salesRows(shown, role !== 'cashier'))}><MenuIcon name="download" />Download</button>}
+          </>
+        }
       >
         Every invoice from the point of sale, live selling and online orders.
       </Banner>
@@ -154,19 +169,29 @@ export function Sales() {
           {all.length > 0 && period !== 'all' && <button type="button" onClick={() => setPeriod('all')}>Search all time</button>}
         </div>
       )}
-      {shown.length > 0 && <SaleList invoices={shown.slice(0, limit)} consigned={data?.consigned} busy={busy !== ''} onOpen={setSelected} onPrint={print} onStatus={(invoice, next) => void change(invoice, next)} onRemit={(row) => void remit(row)} />}
+      {shown.length > 0 && <SaleList invoices={shown.slice(0, limit)} consigned={data?.consigned} busy={busy !== ''} onOpen={setSelected} onEdit={setEditing} onPrint={print} onStatus={(invoice, next) => void change(invoice, next)} onRemit={(row) => void remit(row)} />}
       {shown.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit} left)</button>}
-      {selected && data && (
-        <InvoiceDialog
+      {selected && (
+        <InvoiceView
           invoice={selected}
-          items={data.items}
           onClose={() => setSelected(null)}
           onPrint={() => {
             print(selected);
             setSelected(null);
           }}
-          onSaved={(text) => {
+          onEdit={() => {
+            setEditing(selected);
             setSelected(null);
+          }}
+        />
+      )}
+      {editing && data && (
+        <InvoiceDialog
+          invoice={editing}
+          items={data.items}
+          onClose={() => setEditing(null)}
+          onSaved={(text) => {
+            setEditing(null);
             setMessage({ text, bad: false });
             void reload();
           }}

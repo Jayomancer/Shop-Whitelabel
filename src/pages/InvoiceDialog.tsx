@@ -2,11 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { lineFor, linesProblem } from '../core/cart';
 import { errorText } from '../core/format';
 import type { Item } from '../core/items';
-import { editPayload, isOpen, toLine, toStoredDate, type Invoice, type Line } from '../core/sales';
+import { editPayload, toLine, toStoredDate, type Invoice, type Line } from '../core/sales';
 import { deleteSale, editSale } from '../data/api';
 import { Dialog } from '../ui/Dialog';
 import { LineEditor } from '../ui/LineEditor';
-import { InvoiceFiles } from '../ui/InvoiceFiles';
 import { amount } from '../ui/money';
 import { DateInput } from '../ui/DateInput';
 
@@ -15,7 +14,6 @@ interface Props {
   items: Item[];
   onClose: () => void;
   onSaved: (message: string) => void;
-  onPrint: () => void;
 }
 
 interface Entry {
@@ -24,9 +22,8 @@ interface Entry {
   original?: { line: Line; total: number };
 }
 
-/** Shows an invoice. Unpaid invoices can also be changed or deleted. */
-export function InvoiceDialog({ invoice, items, onClose, onSaved, onPrint }: Props) {
-  const open = isOpen(invoice.status);
+/** Changes or deletes an unpaid invoice. */
+export function InvoiceDialog({ invoice, items, onClose, onSaved }: Props) {
   const [entries, setEntries] = useState<Entry[]>(() =>
     invoice.rows.map((row) => {
       const line = toLine(row, Number(items.find((i) => i.sku === row.sku)?.price ?? 0));
@@ -80,24 +77,6 @@ export function InvoiceDialog({ invoice, items, onClose, onSaved, onPrint }: Pro
     if (item) setEntries([...entries, { key: crypto.randomUUID(), line: lineFor(item) }]);
   }
 
-  if (!open) {
-    return (
-      <Dialog title={invoice.invoiceNo} onClose={onClose}>
-        <p>{invoice.customerName}, {invoice.status}</p>
-        <ul className="stack">
-          {invoice.rows.map((row) => (
-            <li className="row" key={row.id}><span>{row.quantity} × {row.itemName}</span><span>{amount(Number(row.totalPrice))}</span></li>
-          ))}
-        </ul>
-        <p className="total">Total: {amount(invoice.total)}</p>
-        {invoice.comments && <p className="muted">{invoice.comments}</p>}
-        <p className="muted">Paid and voided invoices cannot be edited.</p>
-        <button onClick={onPrint}>Print receipt</button>
-        <InvoiceFiles invoice={invoice} />
-      </Dialog>
-    );
-  }
-
   return (
     <Dialog title={`Edit ${invoice.invoiceNo}`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
@@ -134,12 +113,9 @@ export function InvoiceDialog({ invoice, items, onClose, onSaved, onPrint }: Pro
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
           <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save invoice'}</button>
-          <button type="button" onClick={onPrint}>Print saved receipt</button>
           <button type="button" className="danger" disabled={busy} onClick={remove}>Delete invoice</button>
         </div>
       </form>
-      <p className="muted">Downloads show the saved invoice.</p>
-      <InvoiceFiles invoice={invoice} />
     </Dialog>
   );
 }

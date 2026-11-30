@@ -8,12 +8,13 @@ import { amount } from '../../ui/money';
 const SHOWN = 3;
 
 /** Invoices as a table; on small screens each row becomes a card. */
-export function SaleList({ invoices, consigned, busy, onOpen, onPrint, onStatus, onRemit }: {
+export function SaleList({ invoices, consigned, busy, onOpen, onEdit, onPrint, onStatus, onRemit }: {
   invoices: Invoice[];
   /** Consigned lines by sale id; left out for viewers who do not handle consignment. */
   consigned?: Map<number, ConsignRow>;
   busy: boolean;
   onOpen: (invoice: Invoice) => void;
+  onEdit: (invoice: Invoice) => void;
   onPrint: (invoice: Invoice) => void;
   onStatus: (invoice: Invoice, next: SaleStatus) => void;
   onRemit: (row: ConsignRow) => void;
@@ -69,8 +70,10 @@ export function SaleList({ invoices, consigned, busy, onOpen, onPrint, onStatus,
                 </td>
                 <td className="s-actions">
                   {isOpen(invoice.status) && <button type="button" className="primary" disabled={busy} onClick={() => onStatus(invoice, 'Paid')}>Mark paid</button>}
-                  <button type="button" onClick={() => onOpen(invoice)}>{isOpen(invoice.status) ? 'Edit' : 'View'}</button>
-                  <button type="button" onClick={() => onPrint(invoice)}>Print</button>
+                  <button type="button" onClick={() => onOpen(invoice)}>View</button>
+                  {isOpen(invoice.status)
+                    ? <button type="button" onClick={() => onEdit(invoice)}>Edit</button>
+                    : <button type="button" onClick={() => onPrint(invoice)}>Print</button>}
                 </td>
               </tr>
             );

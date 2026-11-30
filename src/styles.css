@@ -390,11 +390,28 @@ input[type='color'] { padding: 4px; height: 40px; }
   #root, dialog { display: none !important; }
   .print-area { display: block; }
 }
-.receipt { max-width: 320px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; text-align: center; }
-.receipt img { width: 64px; height: 64px; align-self: center; }
+.receipt { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs-body); }
+.receipt p, .receipt h1, .receipt dl { margin: 0; }
+.receipt h1 { font-size: var(--fs-head); }
+.receipt header { display: flex; align-items: center; gap: 12px; }
+.receipt img { width: 64px; height: 64px; object-fit: contain; }
+.receipt small { display: block; font-size: var(--fs-caption); color: #555; }
+.receipt-facts { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.receipt-status { border: 1px solid #888; border-radius: 99px; padding: 2px 10px; font-size: var(--fs-caption); font-weight: 700; }
+.receipt-status.void { border-color: #b91c1c; color: #b91c1c; }
+.receipt-grand { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 2px solid #222; border-radius: 10px; }
+.receipt-grand strong { font-size: var(--fs-title); }
 .receipt table { width: 100%; border-collapse: collapse; text-align: left; }
-.receipt th, .receipt td { padding: 4px 0; border-bottom: 1px solid #ccc; }
-.receipt .num { text-align: right; }
+.receipt th, .receipt td { padding: 6px 0; border-bottom: 1px solid #ccc; vertical-align: top; }
+.receipt table :is(th, td) { text-align: left; }
+.receipt table :is(th, td).num { text-align: right; padding-left: 8px; white-space: nowrap; }
+.receipt dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.receipt dd { margin: 0; text-align: right; }
+.receipt dt.total, .receipt dd.total { font-weight: 700; font-size: var(--fs-head); }
+.receipt-thanks { text-align: center; }
+/* On screen the invoice looks like paper, in dark mode too. */
+.receipt-paper { background: #fff; color: #111; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.receipt-paper .receipt :is(h1, p, strong, td, th, dt, dd) { color: inherit; }
 .labels { display: flex; flex-wrap: wrap; gap: 8px; }
 .label { width: 220px; border: 1px dashed #999; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: var(--fs-caption); break-inside: avoid; }
 .label svg { max-width: 100%; }

@@ -1,6 +1,6 @@
 /** Where each piece of text goes on a downloaded invoice. Same content as the printed receipt. */
 import { tidyDisclaimer, type PayMethod } from './payment';
-import type { Invoice } from './sales';
+import { invoiceSums, type Invoice } from './sales';
 
 export interface InvoiceExtras {
   phone: string;
@@ -77,17 +77,28 @@ export function layoutInvoice({ invoice, info, shopName, date, amount, measure, 
   y += 8;
   text(`Invoice ${invoice.invoiceNo}`, { bold: true });
   text(date);
-  text(`Customer: ${invoice.customerName}`);
+  text(`Billed to: ${invoice.customerName}`);
   const customer = info ? joined(info.customer.phone, info.customer.address) : '';
   if (customer) text(customer, { size: 14 });
   text(`Status: ${invoice.status}`);
   rule();
-  for (const row of invoice.rows) {
-    const price = amount(Number(row.totalPrice));
+  const sums = invoiceSums(invoice);
+  for (const { row, total, discount, percent } of sums.lines) {
+    const price = amount(total);
     const first = y + 24;
-    text(`${row.quantity} × ${row.itemName}`, { align: 'left', width: inside - measure(price, 16, false) - 16 });
+    const width = inside - measure(price, 16, false) - 16;
+    text(`${row.quantity} × ${row.itemName}`, { align: 'left', width });
     right(price, first, 16);
+    const notes = [row.sku, discount > 0 ? `${percent ? `${percent}% off, ` : ''}${amount(discount)} off` : ''].filter(Boolean).join(' • ');
+    if (notes) text(notes, { align: 'left', size: 13, width });
     rule();
+  }
+  if (sums.discount > 0) {
+    for (const [name, value] of [['Subtotal', amount(sums.subtotal)], ['Discount', `-${amount(sums.discount)}`]] as const) {
+      y += 24;
+      marks.push({ kind: 'text', x: EDGE, y, text: name, size: 16, bold: false, align: 'left' });
+      right(value, y, 16);
+    }
   }
   y += 32;
   marks.push({ kind: 'text', x: EDGE, y, text: 'Total', size: 20, bold: true, align: 'left' });
@@ -108,6 +119,8 @@ export function layoutInvoice({ invoice, info, shopName, date, amount, measure, 
       text(tidyDisclaimer(info.disclaimer), { size: 13 });
     }
   }
+  y += 16;
+  text(`Thank you for shopping at ${shopName}!`, { size: 14 });
   return { marks, height: y + EDGE };
 }
 

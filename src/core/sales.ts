@@ -108,6 +108,25 @@ export function groupInvoices(rows: SaleRow[]): Invoice[] {
   return [...map.values()].sort((a, b) => b.date.localeCompare(a.date) || b.invoiceNo.localeCompare(a.invoiceNo));
 }
 
+/**
+ * What an invoice shows: each line's discount worked back from what was saved, and the sums.
+ * A line given away in full keeps no record of its price, so it shows no discount.
+ */
+export function invoiceSums(invoice: Invoice) {
+  const lines = invoice.rows.map((row) => {
+    const total = Number(row.totalPrice) || 0;
+    const value = Number(row.discountVal) || 0;
+    const gross = row.discountType === 'fixed' ? money(total + value) : row.discountType === 'percent' && value < 100 ? money(total / (1 - value / 100)) : total;
+    const discount = money(gross - total);
+    return { row, total, gross, discount, percent: row.discountType === 'percent' && discount > 0 ? value : 0 };
+  });
+  return {
+    lines,
+    subtotal: money(lines.reduce((n, l) => n + l.gross, 0)),
+    discount: money(lines.reduce((n, l) => n + l.discount, 0)),
+  };
+}
+
 /** Rebuilds an editable line from a saved row, including the price before its discount. */
 export function toLine(row: SaleRow, listPrice = 0): Line {
   const quantity = row.quantity || 1;
