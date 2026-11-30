@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { cartProfit, lineFor, lineProfit } from '../../core/cart';
 import type { Item } from '../../core/items';
-import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, rowTotal, sessionTotal, stillFree, type LiveRow } from '../../core/live';
+import { addClaim, batchPayload, batchProblem, claimGroups, claimed, isBlankRow, liveRow, rowTotal, sameCustomer, sessionTotal, stillFree, type LiveRow } from '../../core/live';
 import { today, toStoredDate, type Line, type SaleRow } from '../../core/sales';
 import { listItems } from '../../data/api';
 import { recordBatch } from '../../data/live';
@@ -15,6 +15,9 @@ import { useNarrow } from '../../ui/use-narrow';
 import { BundleDialog } from '../BundleDialog';
 import { Shelf } from '../pos/Shelf';
 import { ClaimLine } from './ClaimLine';
+import { CustomerBox } from './CustomerBox';
+import { CustomerList } from './CustomerList';
+import { useCustomerMarks } from './customer-marks';
 import { CustomItem } from './CustomItem';
 
 /** What is being typed survives switching tabs or refreshing. Cleared on sign out. */
@@ -75,7 +78,27 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   const groups = claimGroups(rows);
   const total = rows.reduce((sum, r) => sum + rowTotal(r), 0);
   const free = stillFree(items, rows);
-  const who = customer.trim();
+  const who = sameCustomer(rows, customer);
+  const mark = useCustomerMarks(groups.map((g) => g.customer));
+  const active = groups.find((g) => g.customer === who);
+
+  // True while a name is being picked, so the name box stays open while typing.
+  const [choosing, setChoosing] = useState(false);
+
+  function choose(name: string) {
+    setCustomer(name);
+    setChoosing(false);
+    setProblem('');
+  }
+  function newCustomer() {
+    setCustomer('');
+    setChoosing(true);
+    setProblem('');
+  }
+  const typing = choosing || !who;
+  useEffect(() => {
+    if (choosing && !customer) document.querySelector<HTMLInputElement>('.claim-pick input')?.focus();
+  }, [choosing, customer]);
 
   /** What a claim costs the shop, worked out the same way as in the point of sale. */
   function asLine(row: LiveRow): Line | null {
@@ -94,6 +117,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
 
   function add(picked: Item[]) {
     if (!named()) return;
+    setChoosing(false);
     let next = rows;
     const problems: string[] = [];
     for (const item of picked) {
@@ -148,10 +172,17 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   // On small screens the claim list is below the items, so the name is chosen above them.
   const picker = (
     <div className="claim-pick">
-      <NamePicker label="Who is claiming" hideLabel options={customers} note={count} value={customer} onChange={(name) => { setCustomer(name); setProblem(''); }} />
-      {groups.length > 0 && (
-        <div className="claim-who" role="group" aria-label="Customers in this batch">
-          {groups.map((g) => <button type="button" key={g.customer} aria-pressed={g.customer === who} onClick={() => { setCustomer(g.customer); setProblem(''); }}>{g.customer}</button>)}
+      {groups.length > 0 && <CustomerList groups={groups} chosen={who} mark={mark} onChoose={choose} onNew={newCustomer} />}
+      {typing && <NamePicker label="Who is claiming" hideLabel options={customers} note={count} value={customer} onChange={(name) => { setCustomer(name); setChoosing(true); setProblem(''); }} />}
+      {/* On small screens the claims are far below, so the chosen name is repeated here. */}
+      {narrow && who && (
+        <div className={`who-now ${mark(who).tone}`}>
+          <span className="who-number" aria-hidden="true">{mark(who).number}</span>
+          <span className="who-name" role="status">
+            <small>Items you tap go to</small>
+            <strong>{who}</strong>
+          </span>
+          {active && <small>{active.lines.length} {active.lines.length === 1 ? 'item' : 'items'}, {amount(active.total)}</small>}
         </div>
       )}
       {narrow && problem && <p className="error" role="alert">{problem}</p>}
@@ -176,18 +207,17 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           </div>
           <div className="cart-body">
             {invoices.length > 0 && <p className="success" role="status">Saved as reserved: {invoices.join(', ')}. Mark them paid under Live sales.</p>}
-            {!rows.length && (
+            {!rows.length && !who && (
               <div className="cart-empty">
                 <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 12h.01M8.5 15.5a5 5 0 010-7M15.5 8.5a5 5 0 010 7M5.5 18.5a9 9 0 010-13M18.5 5.5a9 9 0 010 13" strokeLinecap="round" /></svg>
                 <strong>No claims yet</strong>
                 <small className="muted">Choose a customer, then tap what they claimed.</small>
               </div>
             )}
-            {groups.map((g) => (
-              <section className="claim-group" key={g.customer} aria-label={g.customer}>
-                <h3><span>{g.customer} <small className="muted">{g.lines.length} {g.lines.length === 1 ? 'item' : 'items'}</small></span><span>{amount(g.total)}</span></h3>
+            {who && (
+              <CustomerBox name={who} mark={mark(who)} count={active?.lines.length ?? 0} total={active?.total ?? 0}>
                 <ul className="cart-lines">
-                  {g.lines.map(({ row, index }) => {
+                  {active?.lines.map(({ row, index }) => {
                     const line = showCost ? asLine(row) : null;
                     return (
                       <ClaimLine
@@ -202,8 +232,9 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
                     );
                   })}
                 </ul>
-              </section>
-            ))}
+              </CustomerBox>
+            )}
+            {!who && rows.length > 0 && <p className="muted">Tap a name above to see their items, or start a new customer.</p>}
           </div>
           <div className="cart-foot">
             <div className="cart-total"><span>This batch</span><strong>{amount(total)}</strong></div>

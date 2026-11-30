@@ -25,10 +25,16 @@ export const claimed = (rows: LiveRow[], sku: string) => rows.filter((r) => r.sk
 /** Items with the pieces claimed in this batch taken off their stock. */
 export const stillFree = (items: Item[], rows: LiveRow[]) => items.map((i) => ({ ...i, stock: Math.max(0, i.stock - claimed(rows, i.sku)) }));
 
+/** A name already in the batch keeps its first spelling, so one person is not split in two. */
+export function sameCustomer(rows: LiveRow[], name: string): string {
+  const typed = name.trim();
+  return rows.find((r) => r.customer.trim().toLowerCase() === typed.toLowerCase())?.customer.trim() ?? typed;
+}
+
 /** One more piece of a stock item for the customer, at its usual price. */
 export function addClaim(rows: LiveRow[], item: Item, who: Pick<LiveRow, 'customer' | 'liveCode'>): { rows: LiveRow[]; problem: string } {
   if (claimed(rows, item.sku) >= item.stock) return { rows, problem: item.stock > 0 ? `All ${item.stock} of ${item.name} are claimed.` : `${item.name} is out of stock.` };
-  const row = { ...liveRow(who.liveCode), customer: who.customer.trim(), sku: item.sku, itemName: item.name, price: Number(item.price) };
+  const row = { ...liveRow(who.liveCode), customer: sameCustomer(rows, who.customer), sku: item.sku, itemName: item.name, price: Number(item.price) };
   return { rows: [...rows.filter((r) => !isBlankRow(r)), row], problem: '' };
 }
 

@@ -56,6 +56,9 @@ describe('live selling', () => {
     const groups = claimGroups([row, { ...row, customer: 'Ben', price: 50, discountType: 'none' }, { ...row, price: NaN }]);
     expect(groups.map((g) => [g.customer, g.total, g.lines.map((l) => l.index)])).toEqual([['Ana', 90, [0, 2]], ['Ben', 50, [1]]]);
   });
+  it('keeps one spelling for each customer', () => {
+    expect(addClaim([row], { ...item, stock: 2 }, { customer: 'ana ', liveCode: '' }).rows[1]!.customer).toBe('Ana');
+  });
   it('totals a live session from saved sales and the batch', () => {
     const saved = [{ liveCode: 'l1', totalPrice: 40, status: 'Reserved' }, { liveCode: 'L1', totalPrice: 99, status: 'Voided' }, { liveCode: 'L2', totalPrice: 7, status: 'Paid' }] as SaleRow[];
     expect(sessionTotal(saved, [row], 'L1')).toBe(130);

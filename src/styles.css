@@ -179,10 +179,33 @@ button.button.with-icon { display: inline-flex; align-items: center; justify-con
 .claim-pick { display: flex; flex-direction: column; gap: 6px; }
 .pos > section > .claim-pick { background: var(--surface); border: 2px solid var(--brand-accent); border-radius: var(--radius); padding: 8px; }
 .banner-actions button[aria-pressed='true'] { background: var(--brand-accent); border-color: var(--brand-accent); }
-.claim-who { display: flex; flex-wrap: wrap; gap: 6px; }
-.pos .claim-who button { padding: 3px 10px; font-size: var(--fs-small); border-radius: 99px; }
-.pos .claim-who button[aria-pressed='true'] { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
-.claim-group h3 { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-body); padding: 8px 0 2px; }
+/* Each customer has a number and a color */
+.who-1 { --who: #1d5fd1; } .who-2 { --who: #b8470f; } .who-3 { --who: #0b7a53; } .who-4 { --who: #8a3fc7; }
+.who-5 { --who: #c02661; } .who-6 { --who: #0a7285; } .who-7 { --who: #7a6200; } .who-8 { --who: #4a5568; }
+.who-number { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 99px; background: var(--who); color: #fff; font-size: var(--fs-small); font-weight: 700; }
+.who-name { display: flex; flex-direction: column; flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; line-height: 1.25; }
+.who-name small { font-size: var(--fs-caption); font-weight: 400; }
+.who-now, .who-head { display: flex; align-items: center; gap: 10px; background: color-mix(in srgb, var(--who) 14%, var(--surface)); padding: 6px 8px; }
+.who-now { border-radius: var(--radius); border: 2px solid var(--who); }
+.who-now .who-name strong, .who-head .who-name strong { font-size: var(--fs-sub); }
+.pos > #cart > .cart-top:has(> .claim-pick) { flex-shrink: 0; }
+.cart-body > p.muted { padding-top: 8px; }
+.pos > #cart > .cart-top:has(> .claim-pick) ~ .cart-body { min-height: 72px; }
+.pos > #cart > .cart-top:has(> .claim-pick) ~ .cart-foot { flex-shrink: 0; }
+.claim-who { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 6px; max-height: 134px; overflow-y: auto; }
+@media (min-width: 1001px) and (max-height: 760px) { .claim-who { max-height: 82px; } }
+.pos .claim-who button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; font-size: var(--fs-small); border: 2px solid var(--who, var(--line)); border-radius: 99px; }
+.pos .claim-who button small { font-size: var(--fs-caption); font-weight: 400; }
+.pos .claim-who button[aria-pressed='true'] { background: var(--who); color: #fff; }
+.claim-who button[aria-pressed='true'] .who-number { background: #fff; color: var(--who); }
+.pos .claim-who button.who-new { padding-left: 10px; border-style: dashed; }
+.claim-who .who-number { width: 22px; height: 22px; font-size: var(--fs-caption); }
+.who-box { border: 2px solid var(--who); border-radius: var(--radius); margin-top: 8px; }
+.who-head { border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0; }
+.who-total { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.who-total small { font-size: var(--fs-caption); }
+.who-box .cart-lines { padding: 0 8px; }
+.who-empty { padding: 12px 8px; color: var(--muted); text-align: center; }
 .claim-price { flex-direction: row; align-items: center; gap: 4px; }
 .pos > #cart .claim-price input { width: 88px; padding: 4px 8px; font-size: var(--fs-body); font-weight: 700; }
 .claim-more { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 6px; }
