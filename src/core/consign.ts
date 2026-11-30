@@ -72,14 +72,38 @@ export const inReport = (rows: ConsignRow[], consignor: string, from: string, to
     return (!consignor || r.consignor === consignor) && (!from || day >= from) && (!to || day <= to);
   });
 
-/** One consignor's statement to send to them: every sale, then the totals. */
-export function statementRows(rows: ConsignRow[]): (string | number)[][] {
+export const CONSIGN_VIEWS = { due: 'To remit', waiting: 'Waiting for payment', remitted: 'Remitted', all: 'All' } as const;
+export type ConsignView = keyof typeof CONSIGN_VIEWS;
+
+/** Due: the buyer paid and the consignor has not been paid. Waiting: the buyer has not paid. */
+export const inView = (view: ConsignView, r: ConsignRow) =>
+  view === 'all' || view === (!r.paid ? 'waiting' : r.remitted ? 'remitted' : 'due');
+
+/** What each consignor is waiting for, the biggest amount to remit first. Settled consignors are left out. */
+export function payees(rows: ConsignRow[]) {
+  const names = [...new Set(rows.map((r) => r.consignor))];
+  return names
+    .map((name) => {
+      const mine = rows.filter((r) => r.consignor === name);
+      const sum = consignSummary(mine);
+      return { name, due: sum.toRemit, dueCount: mine.filter((r) => inView('due', r)).length, waiting: sum.pending };
+    })
+    .filter((p) => p.due > 0 || p.waiting > 0)
+    .sort((a, b) => b.due - a.due || b.waiting - a.waiting || a.name.localeCompare(b.name));
+}
+
+/**
+ * A statement to send to a consignor: every sale, then the totals. A statement covering
+ * several consignors also names the consignor on each line.
+ */
+export function statementRows(rows: ConsignRow[], named = false): (string | number)[][] {
   const [head, ...lines] = reportCsv(rows);
   const sum = consignSummary(rows);
-  const line = (label: string, owed: number, share: number | '' = '') => ['', '', '', '', '', label, '', '', owed, share, ''];
+  const withName = (cells: (string | number)[], name: string) => (named ? [cells[0]!, name, ...cells.slice(1)] : cells);
+  const line = (label: string, owed: number, share: number | '' = '') => withName(['', '', '', '', '', label, '', '', owed, share, ''], '');
   return [
-    head!,
-    ...lines.map((cells) => [showDate(String(cells[0])), ...cells.slice(1)]),
+    withName(head!, 'Consignor'),
+    ...lines.map((cells, i) => withName([showDate(String(cells[0])), ...cells.slice(1)], rows[i]!.consignor)),
     line('Total, all sales', sum.owed, sum.shopShare),
     line('Total, paid sales', sum.paidOwed),
     line('Still owed (paid, not yet remitted)', sum.toRemit),

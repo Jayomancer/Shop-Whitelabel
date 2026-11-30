@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consignRows, consignSummary, inReport, owedFor, reportCsv, statementRows } from './consign';
+import { consignRows, consignSummary, inReport, inView, owedFor, payees, reportCsv, statementRows } from './consign';
 import { toCsv } from './csv';
 import type { Consignment } from './finance';
 import type { Item } from './items';
@@ -21,6 +21,22 @@ describe('consignment', () => {
   );
   it('lists consigned sales that were not voided', () => expect(rows.map((r) => r.sale.id).sort()).toEqual([1, 2, 4]));
   it('separates what is due, paid out and waiting', () => expect(consignSummary(rows)).toMatchObject({ toRemit: 80, remitted: 60, pending: 80 }));
+  it('sorts each sale into one view', () => {
+    expect((['due', 'waiting', 'remitted', 'all'] as const).map((v) => rows.filter((r) => inView(v, r)).map((r) => r.sale.id).sort())).toEqual([[1], [2], [4], [1, 2, 4]]);
+  });
+  it('lists who is waiting for money, biggest first, without settled consignors', () => {
+    const [due, waiting] = [rows.find((r) => r.sale.id === 1)!, rows.find((r) => r.sale.id === 2)!];
+    const settled = { ...rows.find((r) => r.sale.id === 4)!, consignor: 'Done' };
+    expect(payees([{ ...waiting, consignor: 'Later' }, due, waiting, settled])).toEqual([
+      { name: 'Jo', due: 80, dueCount: 1, waiting: 80 },
+      { name: 'Later', due: 0, dueCount: 0, waiting: 80 },
+    ]);
+  });
+  it('names the consignor on a report for several', () => {
+    const all = statementRows(rows, true);
+    expect(all[1]![1]).toBe('Jo');
+    expect(all.every((r) => r.length === 12)).toBe(true);
+  });
   it('shows a fixed capital as an amount', () => expect(rows.find((r) => r.sale.id === 4)).toMatchObject({ type: 'amount', value: 60, shopShare: 40, consignor: 'Jo' }));
   it('lets saved terms and status win', () => {
     const [row] = consignRows([sale({ consignRemitted: true })], { ...none, settlements: [{ saleId: '1', type: 'percentage', value: 50, status: 'pending' }] });

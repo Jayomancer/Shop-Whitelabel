@@ -869,3 +869,47 @@ table.plain .sum td { font-weight: 700; }
   .c-history li { grid-template-columns: minmax(0, 1fr) auto auto; }
   .c-history .c-bought { grid-column: 1 / -1; grid-row: 2; }
 }
+/* Consignment */
+.con-bar { align-items: stretch; }
+.con-bar > select { width: auto; }
+.con-dates { display: inline-flex; align-items: center; gap: 6px; }
+.con-dates .date-text { width: 130px; }
+.payees { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 8px; }
+.payees button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 0 8px; padding: 8px 12px; text-align: left; background: var(--surface); }
+.payees strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.payees small { grid-column: 1 / -1; font-weight: 400; }
+.payees button[aria-pressed='true'] { border-color: var(--brand-primary); box-shadow: 0 0 0 1px var(--brand-primary); background: var(--brand-soft); }
+.payees button[aria-pressed='true'] .muted { color: var(--ink); }
+.con-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.con-table th, .con-table td { text-align: left; vertical-align: middle; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: normal; }
+.con-table tbody tr:last-child td { border-bottom: 0; }
+.con-table th { white-space: nowrap; }
+.con-table .num { text-align: right; white-space: nowrap; }
+.con-table td > strong, .con-table td > small { display: block; }
+.con-table .k-no, .con-table .k-status { white-space: nowrap; }
+.con-table button { padding: 6px 10px; font-size: var(--fs-small); }
+.con-table button.link { padding: 0; border: 0; background: none; color: var(--brand-primary); text-decoration: underline; }
+:root[data-theme='dark'] .con-table button.link { color: var(--brand-secondary); }
+.con-table button.terms { padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
+.con-table .k-actions { text-align: right; white-space: nowrap; }
+@media (max-width: 1250px) {
+  .con-wrap.table-wrap.card { background: none; border: 0; padding: 0; box-shadow: none; }
+  .con-table, .con-table thead + tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 8px; }
+  .con-table { display: block; }
+  .con-table thead { display: none; }
+  .con-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: 'no no status' 'item item item' 'who who who' 'price owed keep' 'terms terms actions'; align-content: start; align-items: center; gap: 6px 8px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .con-table td { display: block; padding: 0; border: 0; }
+  .con-table td.num { text-align: left; align-self: start; }
+  .con-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-caption); color: var(--muted); }
+  .con-table .k-no { grid-area: no; display: flex; gap: 8px; align-items: baseline; }
+  .con-table .k-status { grid-area: status; justify-self: end; }
+  .con-table .k-item { grid-area: item; }
+  .con-table .k-who { grid-area: who; font-weight: 700; }
+  .con-table .k-price { grid-area: price; }
+  .con-table .k-owed { grid-area: owed; }
+  .con-table .k-keep { grid-area: keep; }
+  .con-table td.k-terms { grid-area: terms; }
+  .con-table td.k-terms::before { content: none; }
+  .con-table .k-actions { grid-area: actions; justify-self: end; }
+}
+@media (max-width: 520px) { .con-bar > select, .con-dates { width: 100%; } .con-dates .date-input { flex: 1; display: flex; } .con-dates .date-text { width: 100%; } .con-dates > .muted:first-child { display: none; } .con-dates .date-input { min-width: 0; } .con-dates .date-text { min-width: 0; } }

@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
-import shop from '@shop';
-import { consignRows, consignSummary, inReport, statementRows } from '../core/consign';
+import { consignRows, inReport, statementRows } from '../core/consign';
 import type { Range } from '../core/dashboard';
 import { showDate } from '../core/dates';
 import { consignorReport, REPORT_PERIODS, reportRange, salesReport, shiftMonth, stockReport, unpaidReport, type ReportPeriod } from '../core/reports';
@@ -14,10 +13,10 @@ import { DateInput } from '../ui/DateInput';
 import { readDevice, writeDevice } from '../ui/device';
 import { downloadFile } from '../ui/download';
 import { MenuIcon } from '../ui/MenuIcon';
-import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
 import { Status } from '../ui/Status';
 import { useLoad } from '../ui/use-load';
+import { Statement } from './consignment/Statement';
 import { Breakdown } from './reports/Breakdown';
 import { Consignors, Stock, Unpaid } from './reports/Others';
 import { Overview } from './reports/Overview';
@@ -65,25 +64,6 @@ export function Reports() {
   const statementOf = (name: string) => inReport(consignRows(data!.sales, data!.consignment), name, dates.range.from, dates.range.to);
   const fileDates = period === 'all' ? 'all time' : `${dates.range.from} to ${dates.range.to}`;
   const save = (name: string, sheets: Parameters<typeof toXlsx>[0]) => downloadFile(`${name.replace(/[\\/:*?"<>|]/g, ' ')} ${fileDates}.xlsx`, new Blob([toXlsx(sheets)], { type: EXCEL }));
-
-  function statement(name: string) {
-    const rows = statementOf(name);
-    const sum = consignSummary(rows);
-    return (
-      <div className="report-print">
-        <h1>{shop.name}: consignor report</h1>
-        <p><strong>{name}</strong><br />{periodName}. Printed {showDate(today())}.</p>
-        <table>
-          <tbody>
-            {statementRows(rows).slice(0, rows.length + 1).map((row, i) => (
-              <tr key={i}>{row.map((cell, j) => (i ? <td key={j}>{typeof cell === 'number' && (j === 5 || j >= 8) ? amount(cell) : cell}</td> : <th key={j}>{cell}</th>))}</tr>
-            ))}
-          </tbody>
-        </table>
-        <p>Total owed, all sales: {amount(sum.owed)}<br />Shop share, all sales: {amount(sum.shopShare)}<br />Owed on paid sales: {amount(sum.paidOwed)}<br /><strong>Still owed (paid, not yet remitted): {amount(sum.toRemit)}</strong></p>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -137,7 +117,7 @@ export function Reports() {
           {shown === 'unpaid' && view.unpaid && <Unpaid unpaid={view.unpaid} />}
           {shown === 'consignors' && view.consignors && <Consignors list={view.consignors} onExcel={(name) => save(`Consignor report ${name}`, [{ name: 'Consignor report', rows: statementRows(statementOf(name)) }])} onPrint={(consignor) => setPrinting({ consignor })} />}
           {shown === 'stock' && view.stock && <Stock stock={view.stock} consigned={!!flags.consignment} />}
-          {printing && <Print onDone={donePrinting}>{printing.consignor ? statement(printing.consignor) : <PrintReport period={periodName} sheets={reportSheets(view)} />}</Print>}
+          {printing && <Print onDone={donePrinting}>{printing.consignor ? <Statement name={printing.consignor} period={periodName} rows={statementOf(printing.consignor)} /> : <PrintReport period={periodName} sheets={reportSheets(view)} />}</Print>}
         </>
       )}
     </>

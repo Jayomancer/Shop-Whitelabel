@@ -1,50 +1,66 @@
 import { useCallback, useState, type FormEvent } from 'react';
-import shop from '@shop';
-import { consignRows, consignSummary, inReport, owedFor, reportCsv, type ConsignRow, type TermType } from '../core/consign';
-import { matches } from '../core/format';
+import { CONSIGN_VIEWS, consignRows, consignSummary, inReport, inView, owedFor, payees, statementRows, type ConsignRow, type ConsignView, type TermType } from '../core/consign';
+import { showDate } from '../core/dates';
+import { errorText, matches } from '../core/format';
+import { groupInvoices, today, type Invoice } from '../core/sales';
+import { toXlsx } from '../core/xlsx';
 import { listSales } from '../data/api';
 import { resetSettlement, saveConsignorDefaults, saveSettlement } from '../data/consign';
 import { loadConsignment } from '../data/finance';
+import { loadReceiptInfo, type ReceiptInfo } from '../data/settings';
+import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
+import { DateInput } from '../ui/DateInput';
 import { Dialog } from '../ui/Dialog';
-import { downloadCsv } from '../ui/download';
+import { downloadFile } from '../ui/download';
+import { MenuIcon } from '../ui/MenuIcon';
 import { amount } from '../ui/money';
 import { Print } from '../ui/Print';
+import { Receipt } from '../ui/Receipt';
+import { SearchBox } from '../ui/SearchBox';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
-import { DateInput } from '../ui/DateInput';
-import { showDate } from '../core/dates';
-import { SearchBox } from '../ui/SearchBox';
+import { SaleTable } from './consignment/SaleTable';
+import { Statement } from './consignment/Statement';
+import { InvoiceView } from './sales/InvoiceView';
 
 async function load() {
   const [sales, consignment] = await Promise.all([listSales(), loadConsignment()]);
   const rows = consignRows(sales, consignment);
   const consignors = [...new Set([...consignment.items.map((i) => i.supplierName.trim()).filter(Boolean), ...rows.map((r) => r.consignor)])].sort();
-  return { rows, consignors, consignment };
+  return { rows, consignors, consignment, invoices: groupInvoices(sales) };
 }
 
-const day = showDate;
-const SHOW = { unpaid: 'Not yet remitted', remitted: 'Remitted', all: 'All' } as const;
+const EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const sales = (n: number) => `${n} ${n === 1 ? 'sale' : 'sales'}`;
 
 export function Consignment() {
+  const { flags } = useApp();
   const { data, error, reload } = useLoad(load);
   const { busy, message, run, clear } = useAction();
   const [consignor, setConsignor] = useState('');
-  const [show, setShow] = useState<keyof typeof SHOW>('unpaid');
+  const [show, setShow] = useState<ConsignView>('due');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(50);
   const [open, setOpen] = useState<{ row: ConsignRow; type: TermType; value: number } | null>(null);
   const [usual, setUsual] = useState<Record<string, string> | null>(null);
-  const [printing, setPrinting] = useState(false);
-  const donePrinting = useCallback(() => setPrinting(false), []);
+  const [invoice, setInvoice] = useState<Invoice | null>(null);
+  /** What is on the printer: the consignor report or one invoice. */
+  const [printing, setPrinting] = useState<'report' | { invoice: Invoice; info: ReceiptInfo | null } | null>(null);
+  const [printProblem, setPrintProblem] = useState('');
+  const donePrinting = useCallback(() => setPrinting(null), []);
 
-  const period = inReport(data?.rows ?? [], consignor, from, to);
+  const inDates = inReport(data?.rows ?? [], '', from, to);
+  const period = inReport(inDates, consignor, '', '');
   const totals = consignSummary(period);
-  const shown = period.filter((r) => (show === 'all' || r.remitted === (show === 'remitted')) && matches(query, r.sale.itemName, r.sale.sku, r.sale.invoiceNo));
-  const title = `${consignor || 'All consignors'} consignment report`;
+  const found = period.filter((r) => matches(query, r.sale.itemName, r.sale.sku, r.sale.invoiceNo, r.consignor, r.sale.customerName));
+  const shown = found.filter((r) => inView(show, r));
+  const waitingFor = payees(inDates);
+  const due = period.filter((r) => inView('due', r));
+  const dates = from || to ? `${from ? showDate(from) : 'Start'} to ${showDate(to || today())}` : 'All dates';
 
   async function after(ok: boolean, close: () => void) {
     if (ok) close();
@@ -62,6 +78,21 @@ export function Consignment() {
     await reload();
   }
 
+  async function remitAll() {
+    if (!window.confirm(`Mark ${sales(due.length)} as remitted to ${consignor}, ${amount(totals.toRemit)} in total? Do this after you have paid them.`)) return;
+    await run(async () => {
+      // One at a time, so a failure says how far it got.
+      for (const [done, row] of due.entries()) {
+        try {
+          await saveSettlement(row, row.type, row.value, true);
+        } catch (e) {
+          throw new Error(`${done} of ${due.length} saved, then: ${errorText(e)}`);
+        }
+      }
+    }, `${sales(due.length)} marked as remitted to ${consignor}.`);
+    await reload();
+  }
+
   async function saveUsual(e: FormEvent) {
     e.preventDefault();
     // Blank removes a consignor's usual share. Names not listed here are kept.
@@ -73,57 +104,93 @@ export function Consignment() {
     await after(await run(() => saveConsignorDefaults(next), 'Usual shares saved.'), () => setUsual(null));
   }
 
+  function excel() {
+    const name = `Consignor report ${consignor || 'all consignors'} ${dates === 'All dates' ? 'all time' : `${from || 'start'} to ${to || today()}`}`;
+    downloadFile(`${name.replace(/[\\/:*?"<>|]/g, ' ')}.xlsx`, new Blob([toXlsx([{ name: 'Consignor report', rows: statementRows(period, !consignor) }])], { type: EXCEL }));
+  }
+
+  function printInvoice(chosen: Invoice) {
+    setPrintProblem('');
+    void loadReceiptInfo(chosen.customerName).then((info) => setPrinting({ invoice: chosen, info }), (e) => setPrintProblem(errorText(e)));
+  }
+
   return (
     <>
-      <Banner title="Consignment">What you owe the people whose items you sell.</Banner>
-      <Status message={open || usual ? null : message} error={error} loading={!data} onRetry={reload} />
+      <Banner
+        title="Consignment"
+        actions={
+          <>
+            <button type="button" className="button with-icon" disabled={!period.length} onClick={excel}><MenuIcon name="download" />Excel</button>
+            <button type="button" className="button" disabled={!period.length} onClick={() => setPrinting('report')}>Print or PDF</button>
+            <button type="button" className="button" disabled={!data?.consignors.length} onClick={() => setUsual(Object.fromEntries(data!.consignors.map((c) => [c, String(data!.consignment.defaults[c] ?? '')])))}>Usual shares</button>
+          </>
+        }
+      >
+        What you owe the people whose items you sell.
+      </Banner>
+      <Status message={open || usual ? null : message} error={error || printProblem} loading={!data} onRetry={error ? reload : undefined} />
       {data && (
         <>
-          <div className="filters">
-            <label>
-              Consignor
-              <select value={consignor} onChange={(e) => setConsignor(e.target.value)}>
-                <option value="">All consignors</option>
-                {data.consignors.map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </label>
-            <label>From<DateInput value={from} onChange={setFrom} /></label>
-            <label>To<DateInput value={to} onChange={setTo} /></label>
-          </div>
-          <div className="grid">
-            <Stat label="To remit now" value={amount(totals.toRemit)} note="Paid sales, not yet remitted" />
-            <Stat label="Remitted" value={amount(totals.remitted)} />
-            <Stat label="Waiting for payment" value={amount(totals.pending)} note="Buyer has not paid yet" />
-            <Stat label="Your share" value={amount(totals.shopShare)} note="All sales shown" />
-          </div>
-          <div className="row">
-            <button disabled={!period.length} onClick={() => downloadCsv(title, reportCsv(period))}>Download report</button>
-            <button disabled={!period.length} onClick={() => setPrinting(true)}>Print report</button>
-            <button disabled={!data.consignors.length} onClick={() => setUsual(Object.fromEntries(data.consignors.map((c) => [c, String(data.consignment.defaults[c] ?? '')])))}>Usual shares</button>
-          </div>
-          <div className="filters">
-            <SearchBox label="Search consigned sales" placeholder="Search item or invoice" value={query} onChange={(text) => setQuery(text)} />
-            <select aria-label="Show" value={show} onChange={(e) => setShow(e.target.value as keyof typeof SHOW)}>
-              {Object.entries(SHOW).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          <div className="filters con-bar">
+            <SearchBox label="Search consigned sales" placeholder="Search item, invoice, consignor or buyer" value={query} onChange={(text) => { setQuery(text); setLimit(50); }} />
+            <select aria-label="Consignor" value={consignor} onChange={(e) => { setConsignor(e.target.value); setLimit(50); }}>
+              <option value="">All consignors</option>
+              {data.consignors.map((c) => <option key={c}>{c}</option>)}
             </select>
+            <span className="con-dates">
+              <span className="muted">Dates</span>
+              <DateInput aria-label="From" value={from} onChange={setFrom} />
+              <span className="muted">to</span>
+              <DateInput aria-label="To" value={to} onChange={setTo} />
+              {(from || to) && <button type="button" onClick={() => { setFrom(''); setTo(''); }}>Clear</button>}
+            </span>
           </div>
-          {!shown.length && <p className="muted">{data.rows.length ? 'Nothing here for these filters.' : 'No consigned items have been sold yet.'}</p>}
-          <ul className="stack">
-            {shown.slice(0, limit).map((r) => (
-              <li className="card invoice" key={r.sale.id}>
-                <div>
-                  <strong>{r.sale.quantity} × {r.sale.itemName}</strong>
-                  <small className="muted">{r.consignor}, {r.sale.invoiceNo}, {day(r.sale.date)}</small>
-                  <small>Sold for {amount(r.price)}, {r.type === 'percentage' ? `${r.value}% share` : 'fixed amount'}{r.saved && ' (saved terms)'}</small>
-                </div>
-                <span className={r.paid ? 'tag ready' : 'tag'}>{r.paid ? (r.remitted ? 'Remitted' : 'To remit') : r.sale.status}</span>
-                <span className="price">{amount(r.owed)}</span>
-                <button disabled={busy} onClick={() => setOpen({ row: r, type: r.type, value: r.value })}>Terms</button>
-                {r.paid && <button disabled={busy} onClick={() => void remit(r)}>{r.remitted ? 'Undo remit' : 'Mark remitted'}</button>}
-              </li>
-            ))}
-          </ul>
-          {shown.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
+          <div className="grid stats compact-stats">
+            <Stat label="To remit now" value={amount(totals.toRemit)} note={sales(due.length)} />
+            <Stat label="Remitted" value={amount(totals.remitted)} note={sales(period.filter((r) => inView('remitted', r)).length)} />
+            <Stat label="Waiting for payment" value={amount(totals.pending)} note="Buyer has not paid yet" />
+            <Stat label="Your share" value={amount(totals.shopShare)} note="All sales, paid or not" />
+          </div>
+          {waitingFor.length > 0 && (
+            <div className="payees" role="group" aria-label="Consignors with money waiting">
+              {waitingFor.map((p) => (
+                <button type="button" key={p.name} aria-pressed={consignor === p.name} onClick={() => { setConsignor(consignor === p.name ? '' : p.name); setLimit(50); }}>
+                  <strong>{p.name}</strong>
+                  <span className={p.due > 0 ? 'price' : 'muted'}>{amount(p.due)}</span>
+                  <small className="muted">{p.dueCount ? `${sales(p.dueCount)} to remit` : 'Nothing to remit yet'}{p.waiting > 0 && `, ${amount(p.waiting)} waiting`}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="row">
+            <div className="status-chips" role="group" aria-label="Status">
+              {(Object.keys(CONSIGN_VIEWS) as ConsignView[]).map((v) => (
+                <button type="button" key={v} aria-pressed={show === v} onClick={() => { setShow(v); setLimit(50); }}>
+                  {CONSIGN_VIEWS[v]}
+                  <span>{found.filter((r) => inView(v, r)).length}</span>
+                </button>
+              ))}
+            </div>
+            {flags.bulkremit && consignor && due.length > 1 && (
+              <button type="button" className="primary" disabled={busy} onClick={() => void remitAll()}>Mark all {due.length} remitted ({amount(totals.toRemit)})</button>
+            )}
+          </div>
+          {!shown.length && (
+            <div className="card sales-none">
+              <strong>{!data.rows.length ? 'No consigned items have been sold yet.' : show === 'due' && !query ? 'Nothing to remit.' : 'Nothing here for these filters.'}</strong>
+              {show !== 'all' && found.length > 0 && <button type="button" onClick={() => setShow('all')}>Show all {sales(found.length)}</button>}
+            </div>
+          )}
+          {shown.length > 0 && (
+            <SaleTable
+              rows={shown.slice(0, limit)}
+              busy={busy}
+              onInvoice={(no) => setInvoice(data.invoices.find((i) => i.invoiceNo === no) ?? null)}
+              onTerms={(r) => setOpen({ row: r, type: r.type, value: r.value })}
+              onRemit={(r) => void remit(r)}
+            />
+          )}
+          {shown.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit} left)</button>}
         </>
       )}
       {open && (
@@ -164,16 +231,19 @@ export function Consignment() {
           </form>
         </Dialog>
       )}
+      {invoice && (
+        <InvoiceView
+          invoice={invoice}
+          onClose={() => setInvoice(null)}
+          onPrint={() => {
+            printInvoice(invoice);
+            setInvoice(null);
+          }}
+        />
+      )}
       {printing && (
         <Print onDone={donePrinting}>
-          <h1>{shop.name}: {title}</h1>
-          <p>{from || 'Start'} to {to || 'today'}</p>
-          <table>
-            <tbody>
-              {reportCsv(period).map((row, i) => <tr key={i}>{row.map((cell, j) => (i ? <td key={j}>{cell}</td> : <th key={j}>{cell}</th>))}</tr>)}
-            </tbody>
-          </table>
-          <p>Total owed {amount(totals.owed)}, your share {amount(totals.shopShare)}, owed on paid sales {amount(totals.paidOwed)}, still to remit {amount(totals.toRemit)}</p>
+          {printing === 'report' ? <Statement name={consignor} period={dates} rows={period} /> : <Receipt {...printing} />}
         </Print>
       )}
     </>
