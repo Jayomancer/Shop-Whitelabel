@@ -1,67 +1,69 @@
 import { useState } from 'react';
-import { salesTrend } from '../../core/dashboard';
-import { today } from '../../core/sales';
-import type { Invoice } from '../../core/sales';
-import { readDevice, writeDevice } from '../../ui/device';
-import { amount } from '../../ui/money';
+import { niceMax, salesTrend, shortMoney } from '../../core/dashboard';
 import { showDate } from '../../core/dates';
+import { today, type Invoice } from '../../core/sales';
+import { readDevice, writeDevice } from '../../ui/device';
+import { amount, currencySymbol } from '../../ui/money';
 
-/** Just mm/dd, so the bars have room. */
-const label = (day: string) => showDate(day).slice(0, 5);
+const weekday = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
+const full = (day: string) => `${weekday(day)}, ${showDate(day)}`;
 
 export function Trend({ invoices }: { invoices: Invoice[] }) {
   const [days, setDays] = useState<number>(() => (readDevice<number>('trendDays', 7) === 30 ? 30 : 7));
   const [picked, setPicked] = useState('');
   const trend = salesTrend(invoices, days, today());
-  const top = trend.best?.total || 1;
+  const top = niceMax(trend.best?.total ?? 0);
   const chosen = trend.bars.find((b) => b.day === picked);
-  const change = trend.change === null ? (trend.isNew ? 'New sales' : 'No sales to compare') : `${trend.change >= 0 ? 'Up' : 'Down'} ${Math.abs(trend.change)}% from the ${days} days before`;
+  const up = trend.change !== null && trend.change > 0;
+  const down = trend.change !== null && trend.change < 0;
+  const delta = trend.change === null ? (trend.isNew ? 'New' : '—') : `${up ? '▲ ' : down ? '▼ ' : ''}${Math.abs(trend.change)}%`;
+  // Seven days name every bar; thirty days name every fifth one, ending on today.
+  const tick = (day: string, i: number) => (days === 7 ? weekday(day) : (days - 1 - i) % 5 === 0 ? showDate(day).slice(0, 5) : '');
 
   return (
-    <section className="card">
-      <div className="row">
-        <h2>Sales trend</h2>
-        <select
-          aria-label="Days shown"
-          value={days}
-          onChange={(e) => {
-            const next = Number(e.target.value);
-            setDays(next);
-            writeDevice('trendDays', next);
-          }}
-        >
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-        </select>
+    <div className="trend">
+      <div className="trend-head">
+        <div>
+          <span className="muted">Sales trend, last {days} days</span>
+          <p>
+            <strong>{amount(trend.total)}</strong>
+            <span className={`trend-delta${up ? ' up' : down ? ' down' : ''}`} title={`Compared with the ${days} days before`}>{delta}</span>
+          </p>
+        </div>
+        <div className="trend-tabs" role="group" aria-label="Days shown">
+          {[7, 30].map((n) => (
+            <button type="button" key={n} aria-pressed={days === n} onClick={() => { setDays(n); setPicked(''); writeDevice('trendDays', n); }}>{n}D</button>
+          ))}
+        </div>
       </div>
-      <div>
-        <strong className="price">{amount(trend.total)}</strong>
-        <p className="muted">{change}. Paid sales only.</p>
+      <div className={days === 7 ? 'trend-chart' : 'trend-chart many'}>
+        <div className="trend-scale" aria-hidden="true">
+          {[top, top / 2, 0].map((n) => <span key={n}>{shortMoney(n, currencySymbol)}</span>)}
+        </div>
+        <div className="trend-bars" role="group" aria-label="Paid sales per day" onMouseLeave={() => setPicked('')}>
+          {trend.bars.map((b, i) => (
+            <button
+              type="button"
+              key={b.day}
+              title={`${full(b.day)}: ${amount(b.total)}`}
+              aria-label={`${full(b.day)}: ${amount(b.total)}`}
+              className={i === days - 1 ? 'now' : undefined}
+              onClick={() => setPicked(b.day)}
+              onMouseEnter={() => setPicked(b.day)}
+              onFocus={() => setPicked(b.day)}
+            >
+              <span style={{ height: `${(b.total / top) * 100}%` }} />
+              <small aria-hidden="true">{tick(b.day, i)}</small>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="bars" role="group" aria-label="Paid sales per day">
-        {trend.bars.map((b) => (
-          <button
-            type="button"
-            key={b.day}
-            title={`${label(b.day)}: ${amount(b.total)}`}
-            aria-label={`${label(b.day)}: ${amount(b.total)}`}
-            onClick={() => setPicked(b.day)}
-            onMouseEnter={() => setPicked(b.day)}
-            onFocus={() => setPicked(b.day)}
-          >
-            <span style={{ height: `${(b.total / top) * 100}%` }} />
-          </button>
-        ))}
+      <p className="trend-picked" aria-live="polite">{chosen ? `${full(chosen.day)}: ${amount(chosen.total)}` : 'Tap a bar to see its day.'}</p>
+      <div className="trend-foot">
+        <span>Best day: <strong>{trend.best ? `${full(trend.best.day)}, ${amount(trend.best.total)}` : 'None yet'}</strong></span>
+        <span>Daily average: <strong>{amount(trend.average)}</strong></span>
+        <span>Paid sales only</span>
       </div>
-      <div className="row muted">
-        <small>{label(trend.bars[0]!.day)}</small>
-        <small aria-live="polite">{chosen ? `${label(chosen.day)}: ${amount(chosen.total)}` : 'Tap a bar to see its day'}</small>
-        <small>Today</small>
-      </div>
-      <dl>
-        <dt>Best day</dt><dd>{trend.best ? `${label(trend.best.day)}, ${amount(trend.best.total)}` : 'None yet'}</dd>
-        <dt>Daily average</dt><dd>{amount(trend.average)}</dd>
-      </dl>
-    </section>
+    </div>
   );
 }

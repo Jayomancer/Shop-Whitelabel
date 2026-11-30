@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newArrivals, alertPrefs, SEEN_LIMIT, type Arrival } from './alerts';
-import { attention, footerMissing, isSnoozed, onlineSummary, periodRange, salesTrend, snooze, summary } from './dashboard';
+import { attention, footerMissing, isSnoozed, niceMax, onlineSummary, periodRange, recentSales, salesTrend, shortMoney, snooze, summary, topSellers } from './dashboard';
 import type { Item } from './items';
 import type { Order } from './orders';
 import { groupInvoices, type SaleRow } from './sales';
@@ -46,6 +46,24 @@ describe('dashboard numbers', () => {
     expect(t.bars).toHaveLength(7);
     expect(t).toMatchObject({ total: 100, change: 100, isNew: false, best: { day: '2026-11-29', total: 100 } });
     expect(salesTrend([], 7, '2026-11-29')).toMatchObject({ total: 0, change: null, isNew: false, best: null });
+  });
+});
+
+describe('activity', () => {
+  const invoices = groupInvoices([
+    row({}),
+    row({ id: 2, invoiceNo: 'INV-2', sku: 'B', itemName: 'Car', quantity: 3, totalPrice: 30 }),
+    row({ id: 3, invoiceNo: 'INV-3', status: 'Reserved' }),
+    row({ id: 4, invoiceNo: 'INV-4', date: '2026-01-05T12:00:00.000Z' }),
+  ]);
+  const day = periodRange('daily', '2026-11-29');
+  it('ranks by pieces sold and lists only paid sales in the dates', () => {
+    expect(topSellers(invoices, day).map((s) => [s.sku, s.count, s.revenue])).toEqual([['B', 3, 30], ['A', 1, 100]]);
+    expect(recentSales(invoices, day).map((i) => i.invoiceNo)).toEqual(['INV-2', 'INV-1']);
+  });
+  it('rounds the chart scale', () => {
+    expect([0, 90, 130, 240, 260, 501, 1000].map(niceMax)).toEqual([100, 100, 200, 250, 500, 1000, 1000]);
+    expect([0, 800, 1250, 12000, 1200000].map((n) => shortMoney(n, '₱'))).toEqual(['₱0', '₱800', '₱1.25k', '₱12k', '₱1.2M']);
   });
 });
 

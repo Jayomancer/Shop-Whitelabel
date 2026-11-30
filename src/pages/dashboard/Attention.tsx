@@ -1,7 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { isSnoozed, snooze, type Attention as Reminder, type SnoozeChoice, type Snoozes } from '../../core/dashboard';
+import { isSnoozed, snooze, type Attention as Reminder, type AttentionKey, type SnoozeChoice, type Snoozes } from '../../core/dashboard';
 import { readDevice, writeDevice } from '../../ui/device';
+import { Panel } from './Panel';
+
+/** The icon and short name used on the small phone tiles. */
+const TILES: Record<AttentionKey, [string, string]> = {
+  pending: ['🛎️', 'Orders waiting'],
+  ship: ['📦', 'To pack'],
+  unpaid: ['💸', 'Unpaid'],
+  low: ['⚠️', 'Low stock'],
+  out: ['🚫', 'Sold out'],
+  photos: ['📷', 'No photo'],
+  footer: ['🏛️', 'To finish'],
+};
 
 export function Attention({ list }: { list: Reminder[] }) {
   const [snoozes, setSnoozes] = useState(() => readDevice<Snoozes>('snoozes', {}));
@@ -20,35 +32,47 @@ export function Attention({ list }: { list: Reminder[] }) {
   };
 
   return (
-    <section className="card">
-      <h2>Needs attention</h2>
+    <Panel label="Attention" title="Needs attention" className="dash-attention">
       {!shown.length && <p className="success">✓ Everything looks good for now.</p>}
-      <ul>
+      <ul className="attention-rows">
         {shown.map((a) => (
-          <li key={a.key} className={a.urgent ? 'task urgent' : 'task'}>
+          <li key={a.key} className={`attention-row kind-${a.key}${a.urgent ? ' urgent' : ''}`}>
             <div>
               <strong>{a.title}</strong>
-              <small className="muted">{a.detail}</small>
+              <small>{a.detail}</small>
             </div>
-            <Link className="button" to={a.link}>{a.action}</Link>
-            {isSnoozed(snoozes, a) ? (
-              <button type="button" onClick={() => wake(a)}>Show again</button>
-            ) : (
-              <select aria-label={`Snooze: ${a.title}`} value="" onChange={(e) => save(snooze(snoozes, a, e.target.value as SnoozeChoice))}>
-                <option value="" disabled>Snooze</option>
-                <option value="tomorrow">Until tomorrow</option>
-                <option value="week">For 1 week</option>
-                <option value="worse">Until it gets worse</option>
-              </select>
-            )}
+            <div className="attention-do">
+              <Link to={a.link}>{a.action} →</Link>
+              {isSnoozed(snoozes, a) ? (
+                <button type="button" onClick={() => wake(a)}>Show again</button>
+              ) : (
+                <select aria-label={`Snooze: ${a.title}`} title="Snooze" value="" onChange={(e) => save(snooze(snoozes, a, e.target.value as SnoozeChoice))}>
+                  <option value="" disabled>⏰</option>
+                  <option value="tomorrow">Tomorrow</option>
+                  <option value="week">1 week</option>
+                  <option value="worse">Until it gets worse</option>
+                </select>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <ul className="attention-tiles">
+        {shown.map((a) => (
+          <li key={a.key}>
+            <Link to={a.link} className={a.urgent ? 'urgent' : undefined} aria-label={`${a.title}. ${a.action}`}>
+              <span className={`attention-icon kind-${a.key}`} aria-hidden="true">{TILES[a.key][0]}</span>
+              <strong>{a.n}</strong>
+              <small>{TILES[a.key][1]}</small>
+            </Link>
           </li>
         ))}
       </ul>
       {hidden.length > 0 && (
         <button type="button" onClick={() => setShowHidden(!showHidden)}>
-          {hidden.length} snoozed. {showHidden ? 'Hide them' : 'Show them'}
+          {hidden.length} snoozed. {showHidden ? 'Hide' : 'Show'}
         </button>
       )}
-    </section>
+    </Panel>
   );
 }

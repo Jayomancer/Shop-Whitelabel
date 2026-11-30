@@ -7,13 +7,21 @@ import { money, type Invoice } from './sales';
 
 // ───────────── Date ranges ─────────────
 export const PERIODS = [
-  ['daily', 'Today'],
-  ['weekly', 'This week'],
-  ['monthly', 'This month'],
-  ['yearly', 'This year'],
-  ['custom', 'Custom dates'],
+  ['daily', 'Daily'],
+  ['weekly', 'Weekly'],
+  ['monthly', 'Monthly'],
+  ['yearly', 'Yearly'],
+  ['custom', 'Custom range'],
 ] as const;
 export type Period = (typeof PERIODS)[number][0];
+/** How the chosen dates are named on the cards. */
+export const PERIOD_NAMES: Record<Period, { short: string; owner: string }> = {
+  daily: { short: 'Today', owner: "Today's" },
+  weekly: { short: 'This week', owner: "This week's" },
+  monthly: { short: 'This month', owner: "This month's" },
+  yearly: { short: 'This year', owner: "This year's" },
+  custom: { short: 'Selected period', owner: 'Selected period' },
+};
 export interface Range {
   from: string;
   to: string;
@@ -78,7 +86,40 @@ export function onlineSummary(orders: Order[], range: Range, paidSales: number) 
   };
 }
 
+// ───────────── Activity ─────────────
+const paidIn = (invoices: Invoice[], range: Range) => invoices.filter((i) => isPaid(i.status) && inRange(range)(dayKey(i.date)));
+
+/** Items sold in the chosen dates: most pieces first, then most money. */
+export function topSellers(invoices: Invoice[], range: Range, limit = 5) {
+  const map = new Map<string, { sku: string; name: string; count: number; revenue: number }>();
+  for (const row of paidIn(invoices, range).flatMap((i) => i.rows)) {
+    const key = row.sku || row.itemName;
+    const at = map.get(key) ?? { sku: row.sku, name: row.itemName || 'Unnamed item', count: 0, revenue: 0 };
+    map.set(key, { ...at, count: at.count + (row.quantity || 1), revenue: money(at.revenue + (Number(row.totalPrice) || 0)) });
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || b.revenue - a.revenue).slice(0, limit);
+}
+
+/** The newest paid sales in the chosen dates. */
+export const recentSales = (invoices: Invoice[], range: Range, limit = 5) =>
+  paidIn(invoices, range).sort((a, b) => b.date.localeCompare(a.date) || b.invoiceNo.localeCompare(a.invoiceNo)).slice(0, limit);
+
 // ───────────── Sales trend ─────────────
+/** The next round number at or above the tallest bar, for the top gridline. */
+export function niceMax(value: number): number {
+  if (!(value > 0)) return 100;
+  const size = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 2.5, 5, 10].map((n) => n * size).find((n) => n >= value)!;
+}
+
+/** Short money for the chart's side: 800, 1.2k, 12k, 1.2M. */
+export function shortMoney(value: number, sign: string): string {
+  const cut = (n: number) => String(Math.round(n * 100) / 100);
+  if (value >= 1_000_000) return `${sign}${cut(value / 1_000_000)}M`;
+  if (value >= 1000) return `${sign}${cut(value / 1000)}k`;
+  return `${sign}${cut(value)}`;
+}
+
 /** Paid sales per day for the last `days` days, compared with the same number of days before. */
 export function salesTrend(invoices: Invoice[], days: number, today: string) {
   const byDay = new Map<string, number>();
@@ -143,7 +184,7 @@ export function attention(input: {
     const pending = input.orders.filter((o) => o.status === 'pending').length;
     add('pending', pending, `${many(pending, 'online order')} waiting for you`, 'Confirm or decline so customers are not left waiting.', 'Review orders', '/orders?status=pending', true);
     const ship = toFulfil(input.orders).length;
-    add('ship', ship, `${many(ship, 'order')} to pack or ship`, 'Mark them packed, shipped or delivered.', 'Pack and ship', '/orders?status=completed');
+    add('ship', ship, `${many(ship, 'order')} to pack or ship`, 'Mark them packed, shipped or delivered.', 'Pack & ship', '/orders?status=completed');
   }
   if (input.invoices) {
     const unpaid = unpaidInvoices(input.invoices);
@@ -151,9 +192,9 @@ export function attention(input: {
   }
   if (input.items) {
     const low = lowStock(input.items).length;
-    add('low', low, `${many(low, 'item')} running low (1 to ${LOW_STOCK} left)`, 'Review inventory and restock soon.', 'See low stock', '/inventory?stock=low');
+    add('low', low, `${many(low, 'item')} running low (1 to ${LOW_STOCK} left)`, 'Review inventory and restock soon.', 'Restock', '/inventory?stock=low');
     const out = soldOut(input.items).length;
-    add('out', out, many(out, 'sold-out item'), 'Hidden from the store until restocked.', 'See sold out', '/inventory?stock=out');
+    add('out', out, many(out, 'sold-out item'), 'Hidden from the store until restocked.', 'Restock', '/inventory?stock=out');
     const bare = input.items.filter((i) => i.stock > 0 && !i.photos.length).length;
     add('photos', bare, `${many(bare, 'item')} without a photo`, 'Photos help items sell.', 'Add photos', '/inventory?stock=nophoto');
   }

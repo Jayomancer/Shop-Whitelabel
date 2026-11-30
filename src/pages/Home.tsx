@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import shop from '@shop';
-import { attention, onlineSummary, PERIODS, periodRange, summary, type Period, type Range } from '../core/dashboard';
-import { dayKey } from '../core/finance';
+import { attention, onlineSummary, PERIOD_NAMES, PERIODS, periodRange, summary, type Period, type Range } from '../core/dashboard';
+import { showDate } from '../core/dates';
 import { groupInvoices, today } from '../core/sales';
 import { listItems, listSales } from '../data/api';
 import { listExpenses, loadConsignment } from '../data/finance';
@@ -10,26 +9,18 @@ import { listOrders } from '../data/orders';
 import { loadPageConfig } from '../data/pages';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
+import { DateInput } from '../ui/DateInput';
 import { readDevice, writeDevice } from '../ui/device';
 import { amount } from '../ui/money';
-import { Stat, Status } from '../ui/Status';
+import { Status } from '../ui/Status';
 import { useLoad } from '../ui/use-load';
+import { Activity } from './dashboard/Activity';
 import { Attention } from './dashboard/Attention';
-import { Trend } from './dashboard/Trend';
-import { DateInput } from '../ui/DateInput';
-import { showDate } from '../core/dates';
-
-const SECTIONS = [
-  ['actions', 'Quick actions'],
-  ['numbers', 'Main numbers'],
-  ['money', 'Business summary and online store'],
-  ['activity', 'Trend, top sellers and recent sales'],
-] as const;
-type Section = (typeof SECTIONS)[number][0];
-
-const greeting = (hour = new Date().getHours()) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
-const showDay = showDate;
-const count = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+import { Customize, hiddenSections, type Section } from './dashboard/Customize';
+import { Kpis } from './dashboard/Kpis';
+import { Online } from './dashboard/Online';
+import { QuickActions } from './dashboard/QuickActions';
+import { Snapshot } from './dashboard/Snapshot';
 
 export function Home() {
   const { flags, role } = useApp();
@@ -61,24 +52,29 @@ export function Home() {
   });
   const [period, setPeriod] = useState<Period>(usual);
   const [custom, setCustom] = useState<Range>({ from: today(), to: today() });
-  const [hidden, setHidden] = useState(() => readDevice<Section[]>('hiddenSections', []));
+  const [saved, setSaved] = useState('');
+  const [hidden, setHidden] = useState<Section[]>(() => hiddenSections(readDevice<string[]>('hiddenSections', [])));
+  const [customizing, setCustomizing] = useState(false);
   const show = (section: Section) => !hidden.includes(section);
 
   const range = period === 'custom' ? custom : periodRange(period, today());
-  const name = PERIODS.find(([p]) => p === period)![1];
+  const names = PERIOD_NAMES[period];
+  const dates = range.from === range.to ? showDate(range.from) : `${showDate(range.from)} to ${showDate(range.to)}`;
   const banner = (
-    <Banner title={`${greeting()}!`}>{`${new Date().toLocaleDateString(shop.locale, { weekday: 'long' })}, ${showDate(new Date())}`}</Banner>
-  );
-  const actions = (
-    <div className="filters">
-      {flags.pos && <Link className="button accent" to="/pos">New sale</Link>}
-      {flags.inventory && <Link className="button" to="/inventory?add=1">Add product</Link>}
-      {flags.expenses && <Link className="button" to="/expenses?add=1">Add expense</Link>}
-      {flags.inventory && <Link className="button" to="/inventory?import=1">Import items</Link>}
-    </div>
+    <Banner
+      title="Good day 👋"
+      actions={
+        <>
+          {flags.pos && <Link className="button" to="/pos"><span aria-hidden="true">🛒</span> New sale</Link>}
+          {flags.expenses && <Link className="button" to="/expenses?add=1"><span aria-hidden="true">💸</span> Add expense</Link>}
+        </>
+      }
+    >
+      {`${new Date().toLocaleDateString('en-US', { weekday: 'long' })}, ${showDate(new Date())}`}
+    </Banner>
   );
 
-  if (!flags.dashboard) return <>{banner}{actions}</>;
+  if (!flags.dashboard) return <>{banner}<QuickActions flags={flags} /></>;
 
   const figures = data && summary(data.invoices, data.expenses, data.items, range, data.consignment);
   const online = data && figures && onlineSummary(data.orders, range, figures.revenue);
@@ -89,125 +85,60 @@ export function Home() {
     page: data.page,
     money: amount,
   });
+  const profit = manager && flags.reports;
 
   return (
     <>
       {banner}
-      {show('actions') && actions}
-      <Status error={error} loading={!data} onRetry={reload} />
-      {data && figures && online && reminders && (
-        <>
-          <Attention list={reminders} />
-          <div className="filters">
-            <select aria-label="Dates shown" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+      <div className="dash">
+        <section className="dash-panel dash-dates" aria-label="Date filter">
+          <div>
+            <p className="dash-eyebrow">Date filter</p>
+            <strong>{period === 'custom' ? dates : `${names.short}, ${dates}`}</strong>
+            {saved && <small className="success" role="status">{saved}</small>}
+          </div>
+          <div className="dash-controls">
+            <select aria-label="Dates shown" value={period} onChange={(e) => { setPeriod(e.target.value as Period); setSaved(''); }}>
               {PERIODS.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
             </select>
-            {period === 'custom' && (
-              <>
-                <DateInput aria-label="From" value={custom.from} max={custom.to} onChange={(day) => day && setCustom({ from: day, to: day > custom.to ? day : custom.to })} />
-                <DateInput aria-label="To" value={custom.to} min={custom.from} onChange={(day) => day && setCustom({ from: day < custom.from ? day : custom.from, to: day })} />
-              </>
+            {period !== 'custom' && (
+              <button type="button" disabled={period === usual} onClick={() => { setUsual(period); writeDevice('period', period); setSaved(`Dashboard now opens on ${names.short.toLowerCase()}.`); }}>
+                <span aria-hidden="true">📌</span> {period === usual ? 'Default' : 'Set as default'}
+              </button>
             )}
-            {period !== 'custom' && period !== usual && (
-              <button type="button" onClick={() => { setUsual(period); writeDevice('period', period); }}>Open with this</button>
+            <button type="button" onClick={() => setCustomizing(true)}><span aria-hidden="true">⚙️</span> Customize</button>
+            {period === 'custom' && (
+              <div className="dash-range">
+                <DateInput aria-label="From" value={custom.from} max={custom.to} onChange={(day) => day && setCustom({ from: day, to: day > custom.to ? day : custom.to })} />
+                <span>to</span>
+                <DateInput aria-label="To" value={custom.to} min={custom.from} onChange={(day) => day && setCustom({ from: day < custom.from ? day : custom.from, to: day })} />
+              </div>
             )}
           </div>
-          <p className="muted">{range.from === range.to ? showDay(range.from) : `${showDay(range.from)} to ${showDay(range.to)}`}</p>
+        </section>
 
-          {show('numbers') && (
-            <div className="grid stats">
-              {flags.sales && <Stat label={`Sales, ${name.toLowerCase()}`} value={amount(figures.revenue)} note={count(figures.paidOrders, 'paid sale')} />}
-              {flags.expenses && <Stat label={`Expenses, ${name.toLowerCase()}`} value={amount(figures.expenses)} note={count(figures.expenseCount, 'entry', 'entries')} />}
-              {flags.inventory && <Stat label="Items in stock" value={String(figures.stockUnits)} note={`${figures.low} low, ${figures.soldOut} sold out`} />}
-              {flags.sales && <Stat label="Unpaid sales" value={String(figures.unpaid.count)} note={`${amount(figures.unpaid.total)} to collect`} />}
-            </div>
-          )}
-
-          {show('money') && (
-            <div className="grid">
-              {manager && flags.reports && (
-                <section className="card">
-                  <h2>Business summary</h2>
-                  <dl>
-                    <dt>Revenue</dt><dd>{amount(figures.revenue)}</dd>
-                    <dt>Cost of goods</dt><dd>{amount(figures.cost)}</dd>
-                    <dt>Expenses</dt><dd>{amount(figures.expenses)}</dd>
-                    <dt className="total">Net profit</dt><dd className={figures.net < 0 ? 'total error' : 'total success'}>{amount(figures.net)}</dd>
-                    <dt>Net margin</dt><dd>{figures.margin.toFixed(1)}%</dd>
-                  </dl>
-                  <Link to="/reports">View reports</Link>
-                </section>
-              )}
-              {flags.sales && flags.storefront && (
-                <section className="card">
-                  <h2>Online store</h2>
-                  <dl>
-                    <dt>Waiting for you</dt><dd>{online.pending}</dd>
-                    <dt>To pack or ship</dt><dd>{online.fulfilling}</dd>
-                    <dt>Online sales</dt><dd>{amount(online.sales)}</dd>
-                    <dt>Finished orders</dt><dd>{online.count}</dd>
-                  </dl>
-                  {figures.revenue > 0 && (
-                    <div>
-                      <progress max={100} value={online.share} aria-label="Share of sales from the online store" />
-                      <small className="muted">Online {online.share}%, in store {100 - online.share}%</small>
-                    </div>
-                  )}
-                  <Link to="/orders">View online orders</Link>
-                </section>
-              )}
-            </div>
-          )}
-
-          {show('activity') && flags.sales && (
-            <div className="grid">
-              <Trend invoices={data.invoices} />
-              <section className="card">
-                <h2>Top sellers</h2>
-                {!figures.topItems.length && <p className="muted">No paid sales in these dates.</p>}
-                <ul>
-                  {figures.topItems.slice(0, 5).map((t) => (
-                    <li key={t.name}>
-                      <span>{t.name} <small className="muted">× {t.count}</small></span>
-                      <strong>{amount(t.revenue)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section className="card">
-                <h2>Recent sales</h2>
-                {!data.invoices.length && <p className="muted">No sales yet.</p>}
-                <ul>
-                  {data.invoices.filter((i) => i.status !== 'Voided').slice(0, 6).map((i) => (
-                    <li key={i.invoiceNo}>
-                      <span>{i.customerName} <small className="muted">{showDay(dayKey(i.date))}, {i.status}</small></span>
-                      <strong>{amount(i.total)}</strong>
-                    </li>
-                  ))}
-                </ul>
-                <Link to="/sales">View all sales</Link>
-              </section>
-            </div>
-          )}
-
-          <details className="card">
-            <summary>Choose what to show</summary>
-            {SECTIONS.map(([key, text]) => (
-              <label className="check" key={key}>
-                <input
-                  type="checkbox"
-                  checked={show(key)}
-                  onChange={(e) => {
-                    const next = e.target.checked ? hidden.filter((s) => s !== key) : [...hidden, key];
-                    setHidden(next);
-                    writeDevice('hiddenSections', next);
-                  }}
-                />
-                {text}
-              </label>
-            ))}
-          </details>
-        </>
+        {show('actions') && <QuickActions flags={flags} />}
+        <Status error={error} loading={!data} onRetry={reload} />
+        {data && figures && online && reminders && (
+          <>
+            {show('numbers') && <Kpis figures={figures} owner={names.owner} flags={flags} />}
+            {show('online') && flags.sales && flags.storefront && <Online online={online} revenue={figures.revenue} />}
+            {show('snapshot') && (
+              <div className={profit || flags.sales ? 'dash-split' : 'dash-split single'}>
+                {(profit || flags.sales) && <Snapshot figures={figures} invoices={data.invoices} period={names.short} profit={profit} trend={flags.sales} />}
+                <Attention list={reminders} />
+              </div>
+            )}
+            {show('activity') && flags.sales && <Activity invoices={data.invoices} range={range} />}
+          </>
+        )}
+      </div>
+      {customizing && (
+        <Customize
+          hidden={hidden}
+          onClose={() => setCustomizing(false)}
+          onSave={(next) => { setHidden(next); writeDevice('hiddenSections', next); setCustomizing(false); }}
+        />
       )}
     </>
   );
