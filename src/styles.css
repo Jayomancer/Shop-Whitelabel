@@ -738,3 +738,4 @@ table.plain .sum td { font-weight: 700; }
   .shopfront > header > div { flex: 1 1 100%; }
   .shopfront > header > button { flex: 1; }
 }
+.cart-pay .bundle-button { justify-content: center; white-space: nowrap; }

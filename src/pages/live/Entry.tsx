@@ -209,9 +209,10 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           <div className="cart-top">
             {!narrow && picker}
             <div className="cart-pay">
-              <input maxLength={40} aria-label="Live code" placeholder="Live code" value={code} onChange={(e) => changeCode(e.target.value)} />
+              <button type="button" className="with-icon bundle-button" disabled={!ready} title="Sell several items for one price" onClick={() => setAdding('bundle')}><MenuIcon name="/inventory" />Bundle</button>
               <DateInput required aria-label="Live date" value={date} onChange={setDate} />
             </div>
+            <input maxLength={40} aria-label="Live code" placeholder="Live code" value={code} onChange={(e) => changeCode(e.target.value)} />
           </div>
           <div className="cart-body">
             {invoices.length > 0 && <p className="success" role="status">Saved as reserved: {invoices.join(', ')}. {flags.sales && <>Mark them paid in <Link to="/sales?type=live">Sales</Link>.</>}</p>}
@@ -269,12 +270,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           onAddMany={add}
           onProblem={setProblem}
           above={narrow && picker}
-          tools={
-            <>
-              <button type="button" className="with-icon" disabled={!ready} onClick={() => setAdding('bundle')}><MenuIcon name="/inventory" />Bundle</button>
-              <button type="button" className="with-icon" onClick={() => named() && setAdding('custom')}><MenuIcon name="plus" />Other item</button>
-            </>
-          }
+          tools={<button type="button" className="with-icon" onClick={() => named() && setAdding('custom')}><MenuIcon name="plus" />Other item</button>}
         >
           {rows.length > 0 && (
             <button type="button" className="primary cart-jump" onClick={() => document.getElementById('cart')?.scrollIntoView()}>

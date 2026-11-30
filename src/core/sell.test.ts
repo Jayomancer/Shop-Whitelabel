@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sellProblem, type SellSubmission } from './sell';
+import { pictureFile, sellItemValues, sellProblem, type SellSubmission } from './sell';
 
 const good: SellSubmission = { name: 'Mia', phone: '0917 123 4567', facebook: '', item: 'Camera', condition: 'Used', details: '', asking: 1500, photos: [], honeypot: '' };
 
@@ -12,5 +12,18 @@ describe('sell-for-me form', () => {
     expect(sellProblem({ ...good, phone: '12' })).toContain('phone');
     expect(sellProblem({ ...good, phone: '', facebook: 'mia.reyes' })).toBe('');
     expect(sellProblem({ ...good, photos: ['a', 'b', 'c', 'd'] })).toContain('photos');
+  });
+});
+
+describe('moving an accepted request to inventory', () => {
+  it('fills in the item as consigned from that person', () => {
+    const r = { id: '1', createdAt: '', ...good, asking: 1500, status: 'accepted' as const, note: '', movedSku: '' };
+    expect(sellItemValues(r)).toMatchObject({ name: 'Camera', price: 1500, isConsigned: true, supplierName: 'Mia', stock: 1 });
+    expect(sellItemValues(r)).not.toHaveProperty('costPrice');
+  });
+  it('turns a stored picture back into a file', async () => {
+    const file = pictureFile('data:image/jpeg;base64,/9j/AAAA', 'photo-1');
+    expect([file.name, file.type]).toEqual(['photo-1.jpg', 'image/jpeg']);
+    expect([...new Uint8Array(await file.arrayBuffer())].slice(0, 3)).toEqual([255, 216, 255]);
   });
 });

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import shop from '@shop';
 import { showDateTime } from '../core/dates';
-import { SELL_STATUSES, sellReplies, type SellRequest, type SellStatus } from '../core/sell';
+import { itemCategories } from '../core/inventory-view';
+import { pictureFile, SELL_STATUSES, sellItemValues, sellReplies, type SellRequest, type SellStatus } from '../core/sell';
+import { listItems } from '../data/api';
 import { facebookLink } from '../core/trade';
 import { deleteSellRequest, listSellRequests, sellPhotos, updateSellRequest } from '../data/sell';
 import { useApp } from '../ui/app-context';
@@ -12,6 +15,7 @@ import { amount } from '../ui/money';
 import { Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { ItemForm } from './ItemForm';
 
 const title = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
@@ -61,7 +65,7 @@ export function SellRequests() {
               {r.details && <small className="clamp">{r.details}</small>}
             </div>
             <span className="price">{amount(Number(r.asking))}</span>
-            <span className={r.status === 'new' ? 'tag ready' : 'tag'}>{title(r.status)}</span>
+            <span className={r.status === 'new' ? 'tag ready' : 'tag'}>{r.movedSku ? 'In inventory' : title(r.status)}</span>
             <button type="button" onClick={() => setOpen(r.id)}>Open</button>
           </li>
         ))}
@@ -76,6 +80,7 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
   const loadPhotos = useCallback(() => sellPhotos(r.id), [r.id]);
   const photos = useLoad(loadPhotos);
   const [note, setNote] = useState(r.note ?? '');
+  const [moving, setMoving] = useState(false);
   const phone = (r.phone ?? '').replace(/[^\d+]/g, '');
   const facebook = facebookLink(r.facebook);
   const replies = sellReplies(r, shop.name);
@@ -89,6 +94,26 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
   async function remove() {
     if (!window.confirm('Delete this request and its photos? This cannot be undone.')) return;
     if (await act(() => deleteSellRequest(r.id), 'Request deleted.')) onClose();
+  }
+
+  /** Accepting leads straight to the details the shop still has to fill in. */
+  async function accept() {
+    if (r.status !== 'accepted' && !(await act(() => updateSellRequest(r.id, { status: 'accepted' }), 'Request accepted.'))) return;
+    setMoving(true);
+  }
+
+  if (moving && photos.data) {
+    return (
+      <MoveForm
+        request={r}
+        photos={photos.data}
+        onClose={() => setMoving(false)}
+        onMoved={(sku, added) => {
+          setMoving(false);
+          void act(() => updateSellRequest(r.id, { status: 'accepted', moved_sku: sku }), added);
+        }}
+      />
+    );
   }
 
   return (
@@ -110,18 +135,52 @@ function Request({ request: r, reload, onClose }: { request: SellRequest; reload
           {replies.map((reply) => <button type="button" key={reply.key} disabled={busy} onClick={() => void act(() => navigator.clipboard.writeText(reply.text), 'Message copied.')}>Copy: {reply.label}</button>)}
         </div>
         <label>Status
-          <select value={r.status} disabled={busy} onChange={(e) => { const status = e.target.value as SellStatus; void act(() => updateSellRequest(r.id, { status }), `Marked ${status}.`); }}>
+          <select value={r.status} disabled={busy || !!r.movedSku} onChange={(e) => { const status = e.target.value as SellStatus; if (status === 'accepted') void accept(); else void act(() => updateSellRequest(r.id, { status }), `Marked ${status}.`); }}>
             {SELL_STATUSES.map((s) => <option key={s} value={s}>{title(s)}</option>)}
           </select>
         </label>
         <label>Private note<textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-        {r.status === 'accepted' && <p className="muted">When you receive the item, add it in Inventory and mark it as consigned.</p>}
+        {r.movedSku ? (
+          <p className="success">Added to inventory as {r.movedSku}. <Link to="/inventory">Open Inventory</Link></p>
+        ) : (
+          <button type="button" className="accent" disabled={busy || !photos.data} onClick={() => void accept()}>{r.status === 'accepted' ? 'Fill in details and move to inventory' : 'Accept request'}</button>
+        )}
         <Status message={message} />
         <div className="actions">
           <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>Delete</button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void act(() => updateSellRequest(r.id, { admin_note: note.trim() }), 'Saved.')}>Save note</button>
+          <button type="button" disabled={busy} onClick={() => void act(() => updateSellRequest(r.id, { admin_note: note.trim() }), 'Saved.')}>Save note</button>
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** The item form, filled in from the request. Saving it adds the item to inventory. */
+function MoveForm({ request: r, photos, onClose, onMoved }: { request: SellRequest; photos: string[]; onClose: () => void; onMoved: (sku: string, message: string) => void }) {
+  const { categories } = useApp();
+  const { data: items, error, reload } = useLoad(listItems);
+  const [files] = useState(() => photos.map((url, i) => pictureFile(url, `photo-${i + 1}`)));
+  if (!items) {
+    return (
+      <Dialog title="Move to inventory" onClose={onClose}>
+        <Status error={error} loading={!error} onRetry={reload} />
+      </Dialog>
+    );
+  }
+  return (
+    <ItemForm
+      item={null}
+      items={items}
+      categories={[...new Set([...categories, ...items.flatMap(itemCategories)])].filter(Boolean)}
+      onClose={onClose}
+      onSaved={(message, skus) => onMoved(skus[0]!, message)}
+      start={{
+        values: sellItemValues(r),
+        files,
+        title: 'Move to inventory',
+        note: `${r.name} asked for ${amount(Number(r.asking))}. Check the details. For Cost, enter what you will pay them. If you pay a percentage instead, enter 0 and fill in their share %.`,
+        saveLabel: 'Move to inventory',
+      }}
+    />
   );
 }

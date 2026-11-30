@@ -24,7 +24,7 @@ export async function countNewSellRequests(): Promise<number> {
 export async function listSellRequests(): Promise<SellRequest[]> {
   return check(
     await supabase.from('sell_requests')
-      .select('id,createdAt:created_at,name,phone,facebook,item:item_name,condition,details,asking,status,note:admin_note')
+      .select('id,createdAt:created_at,name,phone,facebook,item:item_name,condition,details,asking,status,note:admin_note,movedSku:moved_sku')
       .order('created_at', { ascending: false }).limit(500),
   ) as unknown as SellRequest[];
 }
@@ -35,7 +35,7 @@ export async function sellPhotos(id: string): Promise<string[]> {
   return ((row?.photos ?? []) as string[]).filter((p) => p.startsWith('data:image/jpeg;base64,'));
 }
 
-export async function updateSellRequest(id: string, change: Partial<{ status: SellStatus; admin_note: string }>): Promise<void> {
+export async function updateSellRequest(id: string, change: Partial<{ status: SellStatus; admin_note: string; moved_sku: string }>): Promise<void> {
   const rows = check(await supabase.from('sell_requests').update(change).eq('id', id).select('id'));
   if (!rows?.length) throw new Error('That request no longer exists. Reload and try again.');
 }

@@ -23,14 +23,17 @@ interface Props {
   items: Item[];
   categories: string[];
   onClose: () => void;
-  onSaved: (message: string) => void;
+  /** `skus` lists the codes that were saved. */
+  onSaved: (message: string, skus: string[]) => void;
+  /** Fills in a new item ahead of time, for example from a sell request. */
+  start?: { values: Partial<Item>; files: File[]; title: string; note: string; saveLabel: string };
 }
 
-export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
+export function ItemForm({ item, items, categories, onClose, onSaved, start }: Props) {
   const { flags, usualCategory, skuTypes } = useApp();
   // Cost and price start empty, so nobody saves a 0 by accident.
   const [form, setForm] = useState<Item>(
-    () => item ?? { sku: '', name: '', category: usualCategory || (categories[0] ?? ''), costPrice: NaN, price: NaN, stock: 1, isConsigned: false, supplierName: '', consignPercent: null, description: '', condition: '', photos: [], extraCategories: [] },
+    () => item ?? { sku: '', name: '', category: usualCategory || (categories[0] ?? ''), costPrice: NaN, price: NaN, stock: 1, isConsigned: false, supplierName: '', consignPercent: null, description: '', condition: '', photos: [], extraCategories: [], ...start?.values },
   );
   const types = [...skuTypes].sort((a, b) => a.localeCompare(b));
   // The type used last time is chosen again.
@@ -42,7 +45,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
   const [typedNumber, setNumber] = useState<string | null>(null);
   const [oneCode, setOneCode] = useState(false);
   const { data: shares } = useLoad(loadConsignorDefaults);
-  const [pics, setPics] = useState<Pic[]>(() => (item?.photos ?? []).map((url) => ({ url })));
+  const [pics, setPics] = useState<Pic[]>(() => start?.files.map(newPic) ?? (item?.photos ?? []).map((url) => ({ url })));
   const [adjusting, setAdjusting] = useState<Pic | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,11 +69,11 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
     setNumber(null);
   };
 
-  async function run(action: () => Promise<string>) {
+  async function run(action: () => Promise<[message: string, skus: string[]]>) {
     setBusy(true);
     setError('');
     try {
-      onSaved(await action());
+      onSaved(...(await action()));
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -100,16 +103,16 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
       const saved = { ...next, photos };
       if (item) {
         await updateItem(saved, item.stock);
-        return `${saved.name} was saved.`;
+        return [`${saved.name} was saved.`, [item.sku]];
       }
       if (types.length) writeDevice('codeType', type);
       if (pieces > 1) {
         const each = numbered.length ? numbered.map((sku) => ({ ...saved, sku, stock: 1 })) : separatePieces(saved, skus);
         await createItems(each);
-        return `${each.length} items added, ${each[0]!.sku} to ${each.at(-1)!.sku}.`;
+        return [`${each.length} items added, ${each[0]!.sku} to ${each.at(-1)!.sku}.`, each.map((i) => i.sku)];
       }
       await createItem(saved);
-      return `${saved.name} was added as ${saved.sku}.`;
+      return [`${saved.name} was added as ${saved.sku}.`, [saved.sku]];
     });
   }
 
@@ -117,7 +120,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
     if (!item || !window.confirm(`Delete ${item.name} (${item.sku})? Past sales keep its name.`)) return;
     void run(async () => {
       await deleteItem(item.sku);
-      return `${item.name} was deleted.`;
+      return [`${item.name} was deleted.`, []];
     });
   }
 
@@ -130,8 +133,9 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
 
   return (
     <>
-    <Dialog title={item ? 'Edit item' : 'Add item'} onClose={onClose}>
+    <Dialog title={start?.title ?? (item ? 'Edit item' : 'Add item')} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
+        {start && <p className="hint">{start.note}</p>}
         <label>Name<input required value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
         <div className="fields">
           {item ? (
@@ -213,7 +217,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved }: Props) {
         <Hints hints={hints} onUse={(values) => setForm((prev) => ({ ...prev, ...values }))} />
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
-          <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save item'}</button>
+          <button className="primary" disabled={busy}>{busy ? 'Saving…' : (start?.saveLabel ?? 'Save item')}</button>
           {item && <button type="button" className="danger" disabled={busy} onClick={remove}>Delete item</button>}
         </div>
       </form>

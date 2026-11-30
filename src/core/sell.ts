@@ -31,6 +31,27 @@ export interface SellRequest {
   asking: number;
   status: SellStatus;
   note: string;
+  /** The item code it was added to inventory as, or empty. */
+  movedSku: string;
+}
+
+/** What the shop already knows, ready for the owner to complete. Cost is left for the owner. */
+export function sellItemValues(r: SellRequest) {
+  return {
+    name: r.item,
+    price: Number(r.asking),
+    condition: r.condition,
+    description: r.details,
+    isConsigned: true,
+    supplierName: r.name,
+    stock: 1,
+  };
+}
+
+/** Turns a stored picture back into a file, so it can be uploaded with the item. */
+export function pictureFile(dataUrl: string, name: string): File {
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  return new File([bytes], `${name}.jpg`, { type: 'image/jpeg' });
 }
 
 /** Why the form cannot be sent, or an empty string. The database checks the same things. */
