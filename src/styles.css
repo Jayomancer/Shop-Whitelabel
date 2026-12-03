@@ -929,12 +929,18 @@ table.plain .sum td { font-weight: 700; }
 @media (max-width: 640px) {
   .exp-table, .exp-table tbody { display: block; }
   .exp-table thead { display: none; }
-  .exp-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'what amt' 'date actions' 'cat actions'; gap: 2px 8px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .exp-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'what what amt' 'date cat actions' 'method method method'; align-items: center; gap: 4px 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .exp-table tbody tr:last-child { border-bottom: 0; }
   .exp-table td { padding: 0; border: 0; }
-  .exp-table .k-what { grid-area: what; } .exp-table .k-amt { grid-area: amt; }
-  .exp-table .k-actions { grid-area: actions; }
+  .exp-table .k-what { grid-area: what; } .exp-table .k-amt { grid-area: amt; align-self: start; }
   .exp-table .k-date { grid-area: date; color: var(--muted); }
-  .exp-table .k-cat { grid-area: cat; color: var(--muted); }
-  .exp-table .k-method { grid-area: cat; justify-self: end; }
+  .exp-table .k-cat { grid-area: cat; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exp-table .k-method { grid-area: method; }
+  .exp-table .k-method:empty { display: none; }
   .exp-table .k-extra { display: none; }
+  .exp-table .k-actions { grid-area: actions; justify-self: end; }
 }
+.filters label > .date-input { flex: 0 0 auto; width: min(100%, 180px); }
+@media (max-width: 520px) { .act-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .act-grid button { width: 100%; } }
+@media (max-width: 520px) { .filters[aria-label="View"] button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; } .filters[aria-label="Period"] button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; } }
+@media (max-width: 520px) { details.card:not([open]) { padding-block: 12px; } details.card:not([open]) > summary { margin: 0; } }

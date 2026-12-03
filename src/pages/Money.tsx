@@ -133,7 +133,7 @@ export function Money() {
   return (
     <>
       <Banner title="Money">Your own money records. Sales and expenses are not added here by themselves.</Banner>
-      <div className="filters">
+      <div className="filters act-grid">
         <button className="primary" disabled={!data} onClick={() => setOpen({ kind: 'movement', type: 'in' })}>Money in</button>
         <button disabled={!data} onClick={() => setOpen({ kind: 'movement', type: 'out' })}>Money out</button>
         <button disabled={!data} onClick={() => setOpen({ kind: 'transfer' })}>Move between accounts</button>
