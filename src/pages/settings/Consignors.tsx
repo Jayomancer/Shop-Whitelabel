@@ -78,7 +78,7 @@ export function Consignors() {
         <button className="primary" disabled={busy || !data}>Add consignor</button>
       </form>
       <Status message={message} error={error} loading={!data} onRetry={reload} />
-      {data && !list.length && <p className="muted">No consignors yet.</p>}
+      {data && !list.length && <p className="card sales-none muted">No consignors yet.</p>}
       <ul className="stack">
         {list.map((c) => (
           <li className="entry row" key={c.name}>
