@@ -131,34 +131,44 @@ export function Expenses() {
         <button className="primary" disabled={!data} onClick={() => start()}>Add expense</button>
       </div>
       <Status message={draft ? null : message} error={error} loading={!data} onRetry={reload} />
-      {split.length > 1 && (
-        <section className="card">
-          <h2>Where the money went</h2>
-          <ul className="stack">
-            {split.slice(0, 5).map((c) => (
-              <li className="row share" key={c.name}>
-                <span>{c.name}</span>
-                <span>{amount(c.total)} <small className="muted">{Math.round((c.total / total) * 100)}%</small></span>
-                <progress aria-label={`${c.name} share of spending`} max={total} value={c.total} />
-              </li>
-            ))}
-          </ul>
-        </section>
+      {data && !shown.length && <p className="card sales-none muted">{data.expenses.length ? 'No expenses match these filters.' : 'No expenses yet.'}</p>}
+      {shown.length > 0 && (
+        <div className="exp-layout">
+          <div className="table-wrap card">
+            <table className="exp-table">
+              <caption className="sr-only">Recorded expenses</caption>
+              <thead><tr><th>Date</th><th>What for</th><th>Category</th><th>Paid with</th><th className="num">Amount</th><th><span className="sr-only">Edit</span></th></tr></thead>
+              <tbody>
+                {shown.slice(0, limit).map((e) => (
+                  <tr key={e.id}>
+                    <td className="k-date">{showDate(dayKey(e.date))}</td>
+                    <td className="k-what"><strong>{e.description || e.category}</strong>{e.autoApply && <small className="muted">Repeats monthly</small>}</td>
+                    <td className="k-cat">{e.category || 'Other'}</td>
+                    <td className="k-method">{e.paymentMethod}</td>
+                    <td className="num k-amt"><strong className="price">{amount(Number(e.amount))}</strong></td>
+                    <td className="k-actions"><button type="button" aria-label={`Edit ${e.description || e.category}`} onClick={() => start(e)}>Edit</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="muted exp-count">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}, {amount(total)}</p>
+          </div>
+          {split.length > 1 && (
+            <section className="card">
+              <h2>Where the money went</h2>
+              <ul className="ranking">
+                {split.slice(0, 6).map((c) => (
+                  <li key={c.name}>
+                    <span className="r-name">{c.name}</span>
+                    <span>{amount(c.total)} <small className="muted">{Math.round((c.total / total) * 100)}%</small></span>
+                    <progress aria-label={`${c.name} share of spending`} max={total} value={c.total} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
-      {data && !shown.length && <p className="muted">{data.expenses.length ? 'No expenses match these filters.' : 'No expenses yet.'}</p>}
-      {shown.length > 0 && <p className="muted">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}, {amount(total)}</p>}
-      <ul className="stack">
-        {shown.slice(0, limit).map((e) => (
-          <li className="card invoice" key={e.id}>
-            <div>
-              <strong>{e.description || e.category}</strong>
-              <small className="muted">{showDate(dayKey(e.date))}, {e.category}, {e.paymentMethod}{e.autoApply && ', repeats monthly'}</small>
-            </div>
-            <span className="price">{amount(Number(e.amount))}</span>
-            <button onClick={() => start(e)}>Edit</button>
-          </li>
-        ))}
-      </ul>
       {shown.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
       {data && role !== 'cashier' && <ManyExpenses reload={reload} />}
       {data && (

@@ -913,3 +913,27 @@ table.plain .sum td { font-weight: 700; }
   .con-table .k-actions { grid-area: actions; justify-self: end; }
 }
 @media (max-width: 520px) { .con-bar > select, .con-dates { width: 100%; } .con-dates .date-input { flex: 1; display: flex; } .con-dates .date-text { width: 100%; } .con-dates > .muted:first-child { display: none; } .con-dates .date-input { min-width: 0; } .con-dates .date-text { min-width: 0; } }
+
+/* Expenses */
+.exp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.exp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.exp-table th, .exp-table td { text-align: left; vertical-align: middle; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.exp-table tbody tr:last-child td { border-bottom: 0; }
+.exp-table th { white-space: nowrap; }
+.exp-table .num { text-align: right; white-space: nowrap; }
+.exp-table td > strong, .exp-table td > small { display: block; }
+.exp-table .k-date, .exp-table .k-actions { white-space: nowrap; }
+.exp-table button { padding: 6px 10px; font-size: var(--fs-small); }
+.exp-count { margin: 8px 8px 0; font-size: var(--fs-small); }
+@media (max-width: 900px) { .exp-layout { grid-template-columns: minmax(0, 1fr); } .exp-layout > section { order: -1; } }
+@media (max-width: 640px) {
+  .exp-table, .exp-table tbody { display: block; }
+  .exp-table thead { display: none; }
+  .exp-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'what amt' 'date actions' 'cat actions'; gap: 2px 8px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .exp-table td { padding: 0; border: 0; }
+  .exp-table .k-what { grid-area: what; } .exp-table .k-amt { grid-area: amt; }
+  .exp-table .k-actions { grid-area: actions; }
+  .exp-table .k-date { grid-area: date; color: var(--muted); }
+  .exp-table .k-cat { grid-area: cat; color: var(--muted); }
+  .exp-table .k-method { display: none; }
+}
