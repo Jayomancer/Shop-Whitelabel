@@ -80,7 +80,7 @@ export function Referrals() {
       <Status message={draft || open ? null : message} error={error} loading={!data} onRetry={reload} />
       {data && (
         <>
-          <div className="grid">
+          <div className="grid stats compact-stats">
             <Stat label="To pay" value={amount(sum('balance'))} note="Delivered, not yet paid" />
             <Stat label="Pending" value={amount(sum('pending'))} note="Waiting for delivery" />
             <Stat label="Paid" value={amount(sum('paid'))} />

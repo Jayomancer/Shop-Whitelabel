@@ -142,7 +142,7 @@ export function Money() {
       <Status message={open || customizing ? null : message} error={error} loading={!data} onRetry={reload} />
       {data && summary && (
         <>
-          <div className="grid">
+          <div className="grid stats compact-stats">
             <Stat label="Total balance" value={amount(summary.total)} bad={summary.total < 0} />
             <Stat label="Protected savings" value={amount(summary.protected)} />
             <Stat label="Spendable" value={amount(summary.spendable)} bad={summary.spendable < 0} />
@@ -150,7 +150,7 @@ export function Money() {
           </div>
           <section className="stack">
             <h2>Accounts</h2>
-            <div className="grid">
+            <div className="grid stats compact-stats">
               {summary.accounts.map((a) => (
                 <Stat key={a.name} label={a.name} value={amount(a.balance)} bad={a.balance < 0} note={a.protected ? `Spendable: ${amount(a.balance - a.protected)}` : undefined} />
               ))}
@@ -187,20 +187,29 @@ export function Money() {
           </section>
           <section className="stack">
             <h2>History</h2>
-            {!data.movements.length && <p className="muted">Nothing yet. Start by adding the current balance of each account as money in.</p>}
-            <ul className="stack">
-              {data.movements.slice(0, limit).map((m) => (
-                <li className="card invoice" key={m.id}>
-                  <div>
-                    <strong>{m.category}</strong>
-                    <small className="muted">{day(m.date)}, {m.account}{m.description && `, ${m.description}`}</small>
-                  </div>
-                  <span className={m.type === 'out' ? 'price error' : 'price success'}>{m.type === 'out' ? '−' : '+'}{amount(Number(m.amount))}</span>
-                  <button onClick={() => setOpen(m.transferId ? { kind: 'transfer', old: m } : { kind: 'movement', type: m.type, old: m })}>Edit</button>
-                  <button className="danger" disabled={busy} onClick={() => window.confirm(m.transferId ? 'Delete this transfer on both accounts?' : 'Delete this record?') && void save(() => deleteMovement(m), 'Deleted.')}>Delete</button>
-                </li>
-              ))}
-            </ul>
+            {!data.movements.length && <p className="card sales-none muted">Nothing yet. Start by adding the current balance of each account as money in.</p>}
+            {data.movements.length > 0 && (
+              <div className="table-wrap card">
+                <table className="exp-table">
+                  <caption className="sr-only">Money history</caption>
+                  <thead><tr><th>Date</th><th>What</th><th>Account</th><th className="num">Amount</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    {data.movements.slice(0, limit).map((m) => (
+                      <tr key={m.id}>
+                        <td className="k-date">{day(m.date)}</td>
+                        <td className="k-what"><strong>{m.category}</strong>{m.description && <small className="muted">{m.description}</small>}</td>
+                        <td className="k-cat">{m.account}</td>
+                        <td className="num k-amt"><strong className={m.type === 'out' ? 'price error' : 'price success'}>{m.type === 'out' ? '−' : '+'}{amount(Number(m.amount))}</strong></td>
+                        <td className="k-actions">
+                          <button onClick={() => setOpen(m.transferId ? { kind: 'transfer', old: m } : { kind: 'movement', type: m.type, old: m })}>Edit</button>{' '}
+                          <button className="danger" disabled={busy} onClick={() => window.confirm(m.transferId ? 'Delete this transfer on both accounts?' : 'Delete this record?') && void save(() => deleteMovement(m), 'Deleted.')}>Delete</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {data.movements.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
           </section>
         </>

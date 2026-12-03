@@ -935,5 +935,6 @@ table.plain .sum td { font-weight: 700; }
   .exp-table .k-actions { grid-area: actions; }
   .exp-table .k-date { grid-area: date; color: var(--muted); }
   .exp-table .k-cat { grid-area: cat; color: var(--muted); }
-  .exp-table .k-method { display: none; }
+  .exp-table .k-method { grid-area: cat; justify-self: end; }
+  .exp-table .k-extra { display: none; }
 }

@@ -144,7 +144,7 @@ export function Expenses() {
                     <td className="k-date">{showDate(dayKey(e.date))}</td>
                     <td className="k-what"><strong>{e.description || e.category}</strong>{e.autoApply && <small className="muted">Repeats monthly</small>}</td>
                     <td className="k-cat">{e.category || 'Other'}</td>
-                    <td className="k-method">{e.paymentMethod}</td>
+                    <td className="k-extra">{e.paymentMethod}</td>
                     <td className="num k-amt"><strong className="price">{amount(Number(e.amount))}</strong></td>
                     <td className="k-actions"><button type="button" aria-label={`Edit ${e.description || e.category}`} onClick={() => start(e)}>Edit</button></td>
                   </tr>

@@ -69,21 +69,27 @@ export function Orders() {
       {message && <p className={message.bad ? 'error' : 'success'} role="status">{message.text}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {!orders && !error && <p className="muted">Loading orders…</p>}
-      {orders && !shown.length && <p className="muted">{orders.length ? 'No orders match.' : 'No online orders yet.'}</p>}
-      <ul className="stack">
-        {shown.slice(0, limit).map((o) => (
-          <li className="card invoice" key={o.id}>
-            <div>
-              <strong>{o.customerName}</strong>
-              <small className="muted">{o.orderNo}, {showDateTime(o.createdAt)}</small>
-              <small>{o.phone}</small>
-            </div>
-            <span className="price">{amount(o.total)}</span>
-            <span className={o.status === 'pending' ? 'tag ready' : 'tag'}>{orderLabel(o)}{o.status === 'completed' ? `, ${o.fulfillment}` : ''}</span>
-            <button onClick={() => setOpenId(o.id)}>Open</button>
-          </li>
-        ))}
-      </ul>
+      {orders && !shown.length && <p className="card sales-none muted">{orders.length ? 'No orders match.' : 'No online orders yet.'}</p>}
+      {shown.length > 0 && (
+        <div className="table-wrap card">
+          <table className="exp-table">
+            <caption className="sr-only">Online orders</caption>
+            <thead><tr><th>Date</th><th>Customer</th><th>Order</th><th>Status</th><th className="num">Total</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <tbody>
+              {shown.slice(0, limit).map((o) => (
+                <tr key={o.id}>
+                  <td className="k-date">{showDateTime(o.createdAt)}</td>
+                  <td className="k-what"><strong>{o.customerName}</strong><small className="muted">{o.phone}</small></td>
+                  <td className="k-cat">{o.orderNo}</td>
+                  <td className="k-method"><span className={o.status === 'pending' ? 'tag ready' : 'tag'}>{orderLabel(o)}{o.status === 'completed' ? `, ${o.fulfillment}` : ''}</span></td>
+                  <td className="num k-amt"><strong className="price">{amount(o.total)}</strong></td>
+                  <td className="k-actions"><button onClick={() => setOpenId(o.id)}>Open</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {shown.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more</button>}
       {open && (
         <OrderDialog

@@ -91,7 +91,7 @@ export function Books() {
       <Banner title="Books & Sales">Sales records for your accountant (beta)</Banner>
       <p className="card muted">{DISCLAIMER}</p>
       {!profile.q.regime && <p className="muted">Set your tax setup and TIN in Settings, under Tax (BIR). It changes which sales need an invoice number.</p>}
-      <div className="grid stats">
+      <div className="grid stats compact-stats">
         <Stat label={`Gross sales, ${range.label}`} value={amount(list.reduce((s, t) => s + t.gross, 0))} />
         <Stat label="Paid sales" value={String(list.length)} />
         <Stat label="Need an invoice number" value={String(missing.length)} bad={missing.length > 0} />
@@ -122,24 +122,32 @@ export function Books() {
       {tab === 'book' && (
         <>
           <p className="muted">{isVat(profile) ? 'Every sale needs an invoice number.' : `Sales of ₱${SMALL_SALE} or more need an invoice number.`} It saves when you leave the box.</p>
-          {!list.length && <p className="muted">No paid sales in this period.</p>}
-          <ul className="stack">
-            {list.slice(0, limit).map((t) => {
-              const saved = numberOf(numbers, t.ref, t.day);
-              return (
-                <li className="card invoice" key={t.ref}>
-                  <div>
-                    <strong>{t.customer}</strong>
-                    <small className="muted">{t.ref}, {showDate(t.day)}</small>
-                    <small>{t.items}</small>
-                  </div>
-                  {isDuplicate(numbers, t.ref, saved) && <span className="tag ready">Used twice?</span>}
-                  <span className="price">{amount(t.gross)}</span>
-                  <NumberBox label={`BIR invoice number for ${t.ref}`} saved={saved} missing={needsNumber(profile, t.gross)} onSave={(v) => save([['inv', t.day.slice(0, 7), t.ref, v]])} />
-                </li>
-              );
-            })}
-          </ul>
+          {!list.length && <p className="card sales-none muted">No paid sales in this period.</p>}
+          {list.length > 0 && (
+            <div className="table-wrap card">
+              <table className="exp-table">
+                <caption className="sr-only">Paid sales</caption>
+                <thead><tr><th>Date</th><th>Sale</th><th>Invoice</th><th className="num">Gross</th><th>BIR invoice number</th></tr></thead>
+                <tbody>
+                  {list.slice(0, limit).map((t) => {
+                    const saved = numberOf(numbers, t.ref, t.day);
+                    return (
+                      <tr key={t.ref}>
+                        <td className="k-date">{showDate(t.day)}</td>
+                        <td className="k-what"><strong>{t.customer}</strong><small className="muted">{t.items}</small></td>
+                        <td className="k-cat">{t.ref}</td>
+                        <td className="num k-amt"><strong className="price">{amount(t.gross)}</strong></td>
+                        <td className="k-actions">
+                          {isDuplicate(numbers, t.ref, saved) && <span className="tag ready">Used twice?</span>}
+                          <NumberBox label={`BIR invoice number for ${t.ref}`} saved={saved} missing={needsNumber(profile, t.gross)} onSave={(v) => save([['inv', t.day.slice(0, 7), t.ref, v]])} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
           {list.length > limit && <button onClick={() => setLimit(limit + SHOWN)}>Show more</button>}
         </>
       )}
@@ -147,21 +155,29 @@ export function Books() {
       {tab === 'daily' && (
         <>
           <p className="muted">{isVat(profile) ? 'You are set as VAT-registered, so each sale has its own invoice.' : `Sales under ₱${SMALL_SALE} can share one invoice at the end of the day when together they reach ₱${SMALL_SALE}.`}</p>
-          {!days.length && <p className="muted">No paid sales in this period.</p>}
-          <ul className="stack">
-            {days.map((d) => (
-              <li className="card invoice" key={d.day}>
-                <div>
-                  <strong>{showDate(d.day)}</strong>
-                  <small className="muted">{d.count} {d.count === 1 ? 'sale' : 'sales'}, {d.smallCount} under ₱{SMALL_SALE} ({amount(d.smallTotal)})</small>
-                </div>
-                <span className="price">{amount(d.gross)}</span>
-                {d.needsCombined
+          {!days.length && <p className="card sales-none muted">No paid sales in this period.</p>}
+          {days.length > 0 && (
+            <div className="table-wrap card">
+              <table className="exp-table">
+                <caption className="sr-only">Days</caption>
+                <thead><tr><th>Day</th><th>Sales</th><th className="num">Gross</th><th>Combined invoice</th></tr></thead>
+                <tbody>
+                  {days.map((d) => (
+                    <tr key={d.day}>
+                      <td className="k-date">{showDate(d.day)}</td>
+                      <td className="k-what"><strong>{d.count} {d.count === 1 ? 'sale' : 'sales'}</strong><small className="muted">{d.smallCount} under ₱{SMALL_SALE} ({amount(d.smallTotal)})</small></td>
+                      <td className="num k-amt"><strong className="price">{amount(d.gross)}</strong></td>
+                      <td className="k-actions">
+                        {d.needsCombined
                   ? <NumberBox label={`Combined invoice number for ${d.day}`} saved={numberOf(numbers, `agg:${d.day}`, d.day)} missing onSave={(v) => save([['inv', d.day.slice(0, 7), `agg:${d.day}`, v]])} />
                   : <span className="tag">Not needed</span>}
-              </li>
-            ))}
-          </ul>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
 

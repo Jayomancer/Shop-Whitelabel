@@ -43,7 +43,7 @@ export function Trades() {
         ))}
       </div>
       <Status error={error} loading={!data} onRetry={reload} />
-      {data && !shown.length && <p className="muted">No offers here.</p>}
+      {data && !shown.length && <p className="card sales-none muted">No offers here.</p>}
       <ul className="stack">
         {shown.map((t) => {
           const days = waitingDays(t, Date.now());

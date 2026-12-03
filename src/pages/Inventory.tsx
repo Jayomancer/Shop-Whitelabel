@@ -207,7 +207,7 @@ export function Inventory() {
         </div>
       )}
       {items && (
-        <div className="grid stats">
+        <div className="grid stats compact-stats">
           <Stat label="Units listed" value={String(totals.units)} note={`${shown.length} ${shown.length === 1 ? 'item' : 'items'}`} />
           <Stat label="Selling value" value={amount(totals.value)} />
           {manager && <Stat label="Cost value" value={amount(totals.cost)} />}
@@ -237,7 +237,7 @@ export function Inventory() {
       {message && <p className="success" role="status">{message}</p>}
       {error && <p className="error" role="alert">{error} <button onClick={() => void reload()}>Try again</button></p>}
       {!items && !error && <p className="muted">Loading items…</p>}
-      {items && !shown.length && <p className="muted">{items.length ? 'No items match your search.' : 'No items yet. Select Add item to create the first one.'}</p>}
+      {items && !shown.length && <p className="card sales-none muted">{items.length ? 'No items match your search.' : 'No items yet. Select Add item to create the first one.'}</p>}
       {view.layout === 'table' ? (
         page.length > 0 && (
           <ItemTable
