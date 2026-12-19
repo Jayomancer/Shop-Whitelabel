@@ -20,6 +20,8 @@ export interface ShopConfig {
   money: { accounts: string[]; savingsAccount: string; paymentMethods: string[] };
   /** Added to a sign-in name that has no "@". */
   usernameDomain: string;
+  /** Optional. Web address of the shop's original (classic) app. Shows a New / Classic switch on each screen when the "classicview" feature is on. */
+  classicUrl?: string;
   /** Public values only. Never a service_role or sb_secret_ key. */
   supabase: { url: string; anonKey: string };
 }

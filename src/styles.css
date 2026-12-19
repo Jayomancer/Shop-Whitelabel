@@ -944,3 +944,5 @@ table.plain .sum td { font-weight: 700; }
 @media (max-width: 520px) { .act-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .act-grid button { width: 100%; } }
 @media (max-width: 520px) { .filters[aria-label="View"] button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; } .filters[aria-label="Period"] button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; } }
 @media (max-width: 520px) { details.card:not([open]) { padding-block: 12px; } details.card:not([open]) > summary { margin: 0; } }
+
+.classic-switch { margin: 0 0 12px auto; width: fit-content; }

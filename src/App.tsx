@@ -37,6 +37,7 @@ import { PublicSite } from './store/PublicSite';
 import { Store } from './store/Store';
 import { AppContext } from './ui/app-context';
 import { OrderAlerts } from './ui/OrderAlerts';
+import { ClassicSwitch } from './ui/ClassicSwitch';
 
 function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -196,6 +197,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
         </aside>
         <main className="page">
           <Offline />
+          {state.flags.classicview && <ClassicSwitch classicUrl={shop.classicUrl} path={location.pathname} />}
           {error && <p className="error" role="alert">{error}</p>}
           <Routes>
             {pages.map((p) => (
