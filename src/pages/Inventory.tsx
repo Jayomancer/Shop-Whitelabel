@@ -31,6 +31,12 @@ const PAGE_SIZES = [24, 50, 100, 200];
 const savedView = (): ItemView => ({ ...EMPTY_VIEW, ...readDevice<Partial<ItemView>>('inventoryView', {}) });
 const FILTERS = ['category', 'supplier', 'stock', 'consigned'] as const;
 
+/** The table or cards choice last used on this device, else the saved view's. */
+function lastLayout(): ItemView['layout'] {
+  const kept = readDevice<string>('inventoryLayout', '');
+  return kept === 'table' || kept === 'cards' ? kept : savedView().layout;
+}
+
 export function Inventory() {
   const { categories, flags, role } = useApp();
   const manager = role !== 'cashier';
@@ -40,9 +46,9 @@ export function Inventory() {
   // A reminder on the home screen shows just its stock filter; otherwise the saved view opens.
   const [view, setView] = useState<ItemView>(() => {
     const stock = params.get('stock');
-    return stock ? { ...EMPTY_VIEW, layout: savedView().layout, stock } : savedView();
+    return stock ? { ...EMPTY_VIEW, layout: lastLayout(), stock } : { ...savedView(), layout: lastLayout() };
   });
-  const [saved, setSaved] = useState(savedView);
+  const [saved, setSaved] = useState(() => ({ ...savedView(), layout: lastLayout() }));
   const [size, setSize] = useState(() => {
     const kept = readDevice<number>('inventorySize', 50);
     return PAGE_SIZES.includes(kept) ? kept : 50;
@@ -55,6 +61,11 @@ export function Inventory() {
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const change = (patch: Partial<ItemView>) => {
+    if (patch.layout) {
+      // Table or cards is remembered on this device, apart from the saved filters.
+      writeDevice('inventoryLayout', patch.layout);
+      setSaved((old) => ({ ...old, layout: patch.layout! }));
+    }
     setView((v) => ({ ...v, ...patch }));
     setLimit(size);
   };
@@ -110,7 +121,8 @@ export function Inventory() {
     void runBulk(() => deleteItems(chosen), `Deleted ${chosen.length}.`);
   }
 
-  function keepView(next: ItemView) {
+  function keepView(chosen: ItemView) {
+    const next = { ...chosen, layout: view.layout };
     writeDevice('inventoryView', next);
     setSaved(next);
     setView(next);
