@@ -187,6 +187,11 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   // On small screens the claim list is below the items, so the name is chosen above them.
   const picker = (
     <div className={nameMissing ? 'claim-pick invalid' : 'claim-pick'}>
+      {problem && (
+        <p key={nudge} className={nameMissing ? 'claim-warning' : 'error'} role="alert">
+          {nameMissing ? <><strong>Name needed.</strong> Type a name or pick a customer below first, then tap the item.</> : problem}
+        </p>
+      )}
       {groups.length > 0 && <CustomerList groups={groups} chosen={who} mark={mark} onChoose={choose} onNew={newCustomer} />}
       {typing && <NamePicker label="Who is claiming" hideLabel options={customers} note={count} value={customer} onChange={(name) => { setCustomer(name); setChoosing(true); setProblem(''); }} />}
       {/* On small screens the claims are far below, so the chosen name is repeated here. */}
@@ -199,11 +204,6 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           </span>
           {active && <small>{active.lines.length} {active.lines.length === 1 ? 'item' : 'items'}, {amount(active.total)}</small>}
         </div>
-      )}
-      {problem && (
-        <p key={nudge} className={nameMissing ? 'claim-warning' : 'error'} role="alert">
-          {nameMissing ? <><strong>Name needed.</strong> Type a name or pick a customer here first, then tap the item.</> : problem}
-        </p>
       )}
     </div>
   );
