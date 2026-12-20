@@ -944,3 +944,10 @@ table.plain .sum td { font-weight: 700; }
 @media (max-width: 520px) { .act-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .act-grid button { width: 100%; } }
 @media (max-width: 520px) { .filters[aria-label="View"] button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; } .filters[aria-label="Period"] button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; } }
 @media (max-width: 520px) { details.card:not([open]) { padding-block: 12px; } details.card:not([open]) > summary { margin: 0; } }
+
+/* Live selling: a tap with no name chosen */
+.claim-warning { margin: 0; padding: 8px 10px; border: 2px solid var(--bad); border-radius: var(--radius); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); color: var(--bad); font-size: var(--fs-body); animation: claim-shake 0.4s; }
+.claim-warning strong { display: block; font-size: var(--fs-sub); }
+.claim-pick.invalid input { border-color: var(--bad); outline: 2px solid var(--bad); }
+@keyframes claim-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .claim-warning { animation: none; } }

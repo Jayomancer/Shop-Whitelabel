@@ -47,6 +47,8 @@ function savedRows(): LiveRow[] {
 }
 
 /** The claim list beside the items, laid out like the point of sale. */
+const NAME_PROBLEM = 'Choose who is claiming first.';
+
 export function Entry({ items, customers, sales, count, ready, failed, reload }: {
   items: Item[];
   customers: string[];
@@ -64,6 +66,8 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   const [date, setDate] = useState(today);
   const { busy, message, run } = useAction();
   const [problem, setProblem] = useState('');
+  const [nudge, setNudge] = useState(0);
+  const nameMissing = problem === NAME_PROBLEM;
   const [invoices, setInvoices] = useState<string[]>([]);
   const [adding, setAdding] = useState<'bundle' | 'custom' | null>(null);
   const [removed, setRemoved] = useState<{ id: number; text: string; undo: () => void } | null>(null);
@@ -114,8 +118,11 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   /** A claim needs a name first. */
   function named(): boolean {
     if (who) return true;
-    setProblem('Choose who is claiming first.');
-    document.querySelector<HTMLInputElement>('.claim-pick input')?.focus();
+    setProblem(NAME_PROBLEM);
+    setNudge((n) => n + 1);
+    const box = document.querySelector<HTMLInputElement>('.claim-pick input');
+    box?.focus();
+    box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return false;
   }
 
@@ -179,7 +186,7 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
 
   // On small screens the claim list is below the items, so the name is chosen above them.
   const picker = (
-    <div className="claim-pick">
+    <div className={nameMissing ? 'claim-pick invalid' : 'claim-pick'}>
       {groups.length > 0 && <CustomerList groups={groups} chosen={who} mark={mark} onChoose={choose} onNew={newCustomer} />}
       {typing && <NamePicker label="Who is claiming" hideLabel options={customers} note={count} value={customer} onChange={(name) => { setCustomer(name); setChoosing(true); setProblem(''); }} />}
       {/* On small screens the claims are far below, so the chosen name is repeated here. */}
@@ -193,7 +200,11 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
           {active && <small>{active.lines.length} {active.lines.length === 1 ? 'item' : 'items'}, {amount(active.total)}</small>}
         </div>
       )}
-      {narrow && problem && <p className="error" role="alert">{problem}</p>}
+      {problem && (
+        <p key={nudge} className={nameMissing ? 'claim-warning' : 'error'} role="alert">
+          {nameMissing ? <><strong>Name needed.</strong> Type a name or pick a customer here first, then tap the item.</> : problem}
+        </p>
+      )}
     </div>
   );
 
@@ -256,7 +267,6 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
               <div><dt title="Saved sales with this code plus this batch">{code.trim() ? `Live ${code.trim()} total` : 'Add a live code for a session total'}</dt>{code.trim() && <dd>{amount(sessionTotal(sales, rows, code))}</dd>}</div>
               {earned && rows.length > 0 && <div><dt title="On items from your stock">Profit</dt><dd className={earned.profit < 0 ? 'loss' : 'gain'}>{amount(earned.profit)}</dd></div>}
             </dl>
-            {!narrow && problem && <p className="error" role="alert">{problem}</p>}
             {message?.bad && <p className="error" role="alert">{message.text}</p>}
             <button className="accent cart-save" disabled={busy || !rows.length || !ready}>{busy ? 'Saving…' : groups.length > 1 ? `Save live sales (${groups.length} customers)` : 'Save live sales'}</button>
           </div>
