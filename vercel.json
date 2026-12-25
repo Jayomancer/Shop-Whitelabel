@@ -37,6 +37,10 @@
   ],
   "crons": [
     {
+      "path": "/api/keep-awake",
+      "schedule": "0 18 * * *"
+    },
+    {
       "path": "/api/restock-notify",
       "schedule": "0 1 * * *"
     }

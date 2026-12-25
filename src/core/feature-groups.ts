@@ -10,7 +10,7 @@ export const FEATURE_GROUPS: { name: string; note: string; keys: FeatureKey[] }[
   {
     name: 'Stock and photos',
     note: 'Inventory and how item photos behave.',
-    keys: ['inventory', 'photoframe', 'shrinkphotos', 'supplierlist', 'smarthints'],
+    keys: ['inventory', 'photoframe', 'shrinkphotos', 'supplierlist', 'captions', 'smarthints'],
   },
   {
     name: 'Online store',

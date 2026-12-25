@@ -15,6 +15,7 @@ import { Print } from '../ui/Print';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { CaptionDialog } from './inventory/CaptionDialog';
 import { BulkChange } from './BulkChange';
 import { ImportDialog } from './ImportDialog';
 import { ItemForm } from './ItemForm';
@@ -73,6 +74,9 @@ export function Inventory() {
   const [editing, setEditing] = useState<Item | 'new' | null>(params.has('add') ? 'new' : null);
   const [labels, setLabels] = useState<{ item: Item; copies: number } | null>(null);
   const [message, setMessage] = useState('');
+  const [captioning, setCaptioning] = useState<Item | null>(null);
+  // The item just added, offered a caption while its message is showing.
+  const [added, setAdded] = useState({ text: '', sku: '' });
   const donePrinting = useCallback(() => setLabels(null), []);
   const [importing, setImporting] = useState(params.has('import'));
   const [shrinking, setShrinking] = useState(false);
@@ -121,6 +125,7 @@ export function Inventory() {
     void runBulk(() => deleteItems(chosen), `Deleted ${chosen.length}.`);
   }
 
+  const justAdded = flags.captions && added.text === message ? items?.find((i) => i.sku === added.sku && i.stock > 0) : undefined;
   const samples = manager ? sampleItems(items ?? []) : [];
   function removeSamples() {
     const names = samples.map((i) => `• ${i.name}`).join('\n');
@@ -260,7 +265,11 @@ export function Inventory() {
         </div>
       )}
       <Status message={changing ? null : bulk.message} />
-      {message && <p className="success" role="status">{message}</p>}
+      {message && (
+        <p className="success" role="status">
+          {message} {justAdded && <button type="button" onClick={() => setCaptioning(justAdded)}>Write a Facebook caption</button>}
+        </p>
+      )}
       {error && <p className="error" role="alert">{error} <button onClick={() => void reload()}>Try again</button></p>}
       {!items && !error && <p className="muted">Loading items…</p>}
       {items && !shown.length && <p className="card sales-none muted">{items.length ? 'No items match your search.' : 'No items yet. Select Add item to create the first one.'}</p>}
@@ -300,6 +309,7 @@ export function Inventory() {
                 <div className="actions">
                   <button onClick={() => setEditing(item)}>Edit</button>
                   {flags.barcodes && <button onClick={() => printLabels(item)}>Labels</button>}
+                  {flags.captions && item.stock > 0 && <button onClick={() => setCaptioning(item)}>Caption</button>}
                 </div>
               )}
             </li>
@@ -307,6 +317,7 @@ export function Inventory() {
         </ul>
       )}
       {shown.length > limit && <button onClick={() => setLimit(limit + size)}>Show more ({shown.length - limit} left)</button>}
+      {captioning && <CaptionDialog item={captioning} onClose={() => setCaptioning(null)} />}
       {viewing && <PhotoViewer item={viewing} onClose={() => setViewing(null)} />}
       {editing && items && (
         <ItemForm
@@ -317,7 +328,8 @@ export function Inventory() {
             setEditing(null);
             void reload();
           }}
-          onSaved={(text) => {
+          onSaved={(text, skus) => {
+            if (editing === 'new') setAdded({ text, sku: skus[0] ?? '' });
             // The form replaces anything typed in the table for this item.
             if (editing !== 'new') dropEdits([editing.sku]);
             setEditing(null);

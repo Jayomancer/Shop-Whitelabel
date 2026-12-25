@@ -7,6 +7,7 @@ import { loadConsignorDefaults } from '../data/consign';
 import { readDevice, writeDevice } from '../ui/device';
 import { NamePicker } from '../ui/NamePicker';
 import { useLoad } from '../ui/use-load';
+import { CaptionDialog } from './inventory/CaptionDialog';
 import { CodeFields } from './inventory/CodeFields';
 import { ConditionField } from './inventory/ConditionField';
 import { separatePieces } from '../core/inventory-view';
@@ -46,6 +47,7 @@ export function ItemForm({ item, items, categories, onClose, onSaved, start }: P
   const [oneCode, setOneCode] = useState(false);
   const { data: shares } = useLoad(loadConsignorDefaults);
   const [pics, setPics] = useState<Pic[]>(() => start?.files.map(newPic) ?? (item?.photos ?? []).map((url) => ({ url })));
+  const [captioning, setCaptioning] = useState(false);
   const [adjusting, setAdjusting] = useState<Pic | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -218,10 +220,12 @@ export function ItemForm({ item, items, categories, onClose, onSaved, start }: P
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
           <button className="primary" disabled={busy}>{busy ? 'Saving…' : (start?.saveLabel ?? 'Save item')}</button>
+          {item && flags.captions && item.stock > 0 && <button type="button" onClick={() => setCaptioning(true)}>Facebook caption</button>}
           {item && <button type="button" className="danger" disabled={busy} onClick={remove}>Delete item</button>}
         </div>
       </form>
     </Dialog>
+    {captioning && item && <CaptionDialog item={item} onClose={() => setCaptioning(false)} />}
     {adjusting && (
       <PhotoAdjust
         source={adjusting.file ?? adjusting.url}

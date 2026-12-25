@@ -15,6 +15,7 @@ export const FEATURES = {
   reports: { label: 'Reports', step: 4, ready: true },
   consignment: { label: 'Consignment', step: 4, ready: true },
   bulkremit: { label: "Mark all of a consignor's sales as remitted at once", step: 4, ready: true },
+  captions: { label: 'Facebook captions for items', step: 4, ready: true },
   smarthints: { label: 'Smart hints', step: 4, ready: true },
   storefront: { label: 'Online store', step: 3, ready: true },
   closedlogin: { label: 'Closed-store sign-in page', step: 3, ready: true },
