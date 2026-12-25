@@ -27,10 +27,11 @@ export function Settings() {
     <>
       <Banner title="Settings">Set up how your shop looks and works.</Banner>
       {tabs.length > 1 && (
-        <div className="filters" role="group" aria-label="Section">
+        <div className="filters settings-tabs" role="group" aria-label="Section">
           {tabs.map(([key, name]) => <button key={key} className={tab === key ? 'primary' : ''} aria-pressed={tab === key} onClick={() => setTab(key)}>{name}</button>)}
         </div>
       )}
+      <div className={tab === 'shop' ? undefined : 'settings-body'}>
       {tab === 'shop' && <ShopTab />}
       {tab === 'payments' && <Payments />}
       {tab === 'categories' && <Categories />}
@@ -39,6 +40,7 @@ export function Settings() {
       {tab === 'usage' && <UsageCard />}
       {tab === 'tax' && <Tax />}
       {tab === 'account' && <Account />}
+      </div>
     </>
   );
 }

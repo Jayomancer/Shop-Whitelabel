@@ -951,3 +951,33 @@ table.plain .sum td { font-weight: 700; }
 .claim-pick.invalid input { border-color: var(--bad); outline: 2px solid var(--bad); }
 @keyframes claim-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .claim-warning { animation: none; } }
+
+/* Settings */
+.settings-body { display: flex; flex-direction: column; gap: 12px; max-width: 920px; }
+.settings-body > * { margin: 0; }
+.settings-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.settings-pair > .card { height: 100%; }
+.switch-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
+.switch-head > div { flex: 1 1 280px; }
+.switch-head input[type='search'] { flex: 0 1 220px; }
+.switch-group { border-top: 1px solid var(--line); padding: 8px 0; }
+.switch-group > summary { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; padding: 4px 0; font-size: var(--fs-body); }
+.switch-group > p { margin: 4px 0 8px; font-size: var(--fs-small); }
+.switch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; }
+.switch-list .switch { padding: 6px 0; }
+@media (max-width: 720px) {
+  .settings-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .settings-tabs button { flex: 0 0 auto; white-space: nowrap; }
+}
+.switch-group > summary { list-style: none; align-items: center; }
+.switch-group > summary::-webkit-details-marker { display: none; }
+.switch-group > summary strong::before { content: '▸'; display: inline-block; width: 1.2em; transition: transform 0.15s; }
+.switch-group[open] > summary strong::before { transform: rotate(90deg); }
+.switch-group > summary span { margin-left: auto; }
+@media (max-width: 520px) { .switch-head input[type='search'] { flex: 1 1 100%; } }
+.switch input[type='checkbox'] { flex: 0 0 auto; }
+.settings-body li.row { gap: 8px; padding: 2px 0; }
+.settings-body li.row button { padding: 6px 12px; }
+details.card:not([open]) { padding-block: 14px; }
+details.card:not([open]) > summary { margin: 0; }
+@media (max-width: 520px) { fieldset.fields.entry { grid-template-columns: minmax(0, 1fr); } }
