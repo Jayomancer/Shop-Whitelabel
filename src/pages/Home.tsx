@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { attention, onlineSummary, PERIOD_NAMES, PERIODS, periodRange, summary, type Period, type Range } from '../core/dashboard';
+import { payoutsDue, releasingSoon, slowItems, USUAL_DAYS } from '../core/automations';
+import { consignRows } from '../core/consign';
 import { showDate } from '../core/dates';
 import { groupInvoices, today } from '../core/sales';
 import { listItems, listSales } from '../data/api';
+import { loadAutomations, loadConfirmedTimes } from '../data/automations';
 import { listExpenses, loadConsignment } from '../data/finance';
 import { listOrders } from '../data/orders';
 import { loadPageConfig } from '../data/pages';
@@ -29,15 +32,22 @@ export function Home() {
   // Only asks for what this person's screens use.
   const load = useCallback(async () => {
     if (!flags.dashboard) return null;
-    const [items, sales, expenses, orders, consignment, page] = await Promise.all([
+    const [items, sales, expenses, orders, consignment, page, auto, confirmed] = await Promise.all([
       flags.inventory ? listItems() : [],
       flags.sales ? listSales() : [],
       flags.expenses ? listExpenses() : [],
       flags.sales ? listOrders() : [],
       manager && flags.consignment ? loadConsignment() : { settlements: [], items: [], defaults: {} },
       manager && flags.storefront ? loadPageConfig() : undefined,
+      // Reminders use the usual days if the saved ones cannot be read.
+      manager && (flags.payoutreminders || flags.slowitems || flags.releaseorders) ? loadAutomations().catch(() => ({ days: USUAL_DAYS, drops: {} })) : undefined,
+      flags.releaseorders && flags.sales ? loadConfirmedTimes() : null,
     ]);
-    return { items, invoices: groupInvoices(sales), expenses, orders, consignment, page };
+    return { items, invoices: groupInvoices(sales), expenses, orders, consignment, page,
+      releasing: confirmed ? releasingSoon(confirmed, auto?.days.unpaid ?? USUAL_DAYS.unpaid) : 0,
+      payouts: auto && flags.payoutreminders && flags.consignment && flags.sales ? payoutsDue(consignRows(sales, consignment), today(), auto.days.payout) : [],
+      slow: auto && flags.slowitems && flags.inventory && flags.sales ? slowItems(items, sales, auto.drops, today(), auto.days.slow).filter((s) => s.suggested !== null).length : 0,
+    };
   }, [flags, manager]);
   const { data, error, reload } = useLoad(load);
 
@@ -83,6 +93,9 @@ export function Home() {
     invoices: flags.sales ? data.invoices : undefined,
     orders: flags.sales ? data.orders : undefined,
     page: data.page,
+    releasing: data.releasing,
+    payouts: data.payouts,
+    slow: data.slow,
     money: amount,
   });
   const profit = manager && flags.reports;

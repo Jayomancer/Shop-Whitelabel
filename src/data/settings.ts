@@ -11,7 +11,7 @@ function check<T>({ data, error }: { data: T; error: { message: string } | null 
   return data;
 }
 
-async function readSettings(keys: string[]): Promise<Record<string, string>> {
+export async function readSettings(keys: string[]): Promise<Record<string, string>> {
   const rows = check(await supabase.from('settings').select('key,value').in('key', keys)) ?? [];
   return Object.fromEntries(rows.map((r) => [r.key as string, String(r.value ?? '')]));
 }

@@ -22,6 +22,17 @@ export function parseList(value: string | undefined, fallback: string[]): string
   return fallback;
 }
 
+/** A settings value saved as a JSON object. Bad or empty values give an empty one. */
+export function parseObject(value: string | undefined): Record<string, unknown> {
+  try {
+    const saved: unknown = JSON.parse(value ?? '');
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved as Record<string, unknown>;
+  } catch {
+    /* not saved yet */
+  }
+  return {};
+}
+
 /** Every word in the query must appear somewhere in the fields. */
 export function matches(query: string, ...fields: string[]): boolean {
   const text = fields.join(' ').toLowerCase();

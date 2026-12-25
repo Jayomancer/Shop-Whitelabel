@@ -1002,3 +1002,14 @@ details.card:not([open]) > summary { margin: 0; }
   .product-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .product-actions > .accent { grid-column: 1 / -1; }
 }
+
+/* Automations and slow items */
+.automation-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.automation-form label { flex: 1 1 220px; }
+.automation-form input { max-width: 140px; display: block; }
+.slow-list { list-style: none; margin: 0; padding: 0; }
+.slow-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.slow-list li > input { flex: 0 0 110px; width: 110px; }
+.slow-list small { display: block; }
+.slow-list .check input { flex: 0 0 auto; }
+@media (max-width: 640px) { .automation-form label { flex-basis: 100%; } .automation-form button { flex: 1; } }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
 import { Account } from './settings/Account';
+import { Automations } from './settings/Automations';
 import { Categories } from './settings/Categories';
 import { Consignors } from './settings/Consignors';
 import { Payments } from './settings/Payments';
@@ -16,7 +17,7 @@ export function Settings() {
   const tabs = role === 'cashier'
     ? ([['account', 'My account']] as const)
     : ([
-        ['shop', 'Shop'], ['payments', 'Receipts and payment'], ['categories', 'Categories'], ['wording', 'Wording'],
+        ['shop', 'Shop'], ['payments', 'Receipts and payment'], ['categories', 'Categories'], ['wording', 'Wording'], ['automations', 'Automations'],
         ...(flags.consignment && flags.consignors ? [['consignors', 'Consignors'] as const] : []),
         ...(flags.usagemeter ? [['usage', 'Space used'] as const] : []),
         ...(flags.tax ? [['tax', 'Tax (BIR)'] as const] : []),
@@ -28,7 +29,7 @@ export function Settings() {
       <Banner title="Settings">Set up how your shop looks and works.</Banner>
       {tabs.length > 1 && (
         <div className="filters settings-tabs" role="group" aria-label="Section">
-          {tabs.map(([key, name]) => <button key={key} className={tab === key ? 'primary' : ''} aria-pressed={tab === key} onClick={() => setTab(key)}>{name}</button>)}
+          {tabs.map(([key, name]) => <button key={key} className={tab === key ? 'primary' : ''} aria-pressed={tab === key} onClick={(e) => { setTab(key); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' }); }}>{name}</button>)}
         </div>
       )}
       <div className={tab === 'shop' ? undefined : 'settings-body'}>
@@ -36,6 +37,7 @@ export function Settings() {
       {tab === 'payments' && <Payments />}
       {tab === 'categories' && <Categories />}
       {tab === 'wording' && <Wording />}
+      {tab === 'automations' && <Automations />}
       {tab === 'consignors' && <Consignors />}
       {tab === 'usage' && <UsageCard />}
       {tab === 'tax' && <Tax />}

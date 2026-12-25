@@ -41,6 +41,10 @@
       "schedule": "0 18 * * *"
     },
     {
+      "path": "/api/release-orders",
+      "schedule": "0 19 * * *"
+    },
+    {
       "path": "/api/restock-notify",
       "schedule": "0 1 * * *"
     }

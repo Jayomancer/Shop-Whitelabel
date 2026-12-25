@@ -15,6 +15,7 @@ import { Print } from '../ui/Print';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { SlowItems } from './inventory/SlowItems';
 import { CaptionDialog } from './inventory/CaptionDialog';
 import { BulkChange } from './BulkChange';
 import { ImportDialog } from './ImportDialog';
@@ -79,6 +80,7 @@ export function Inventory() {
   const [added, setAdded] = useState({ text: '', sku: '' });
   const donePrinting = useCallback(() => setLabels(null), []);
   const [importing, setImporting] = useState(params.has('import'));
+  const [slow, setSlow] = useState(params.has('slow'));
   const [shrinking, setShrinking] = useState(false);
   // null means not selecting.
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -203,6 +205,7 @@ export function Inventory() {
         <MoreMenu>
           <button className="with-icon" disabled={!items} onClick={() => setImporting(true)}><MenuIcon name="import" />Import items</button>
           <button className="with-icon" disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}><MenuIcon name="download" />Download list</button>
+          {manager && flags.slowitems && flags.sales && <button className="with-icon" disabled={!items} onClick={() => setSlow(true)}><MenuIcon name="reset" />Slow items</button>}
           {manager && flags.shrinkphotos && <button className="with-icon" disabled={!items} onClick={() => setShrinking(true)}><MenuIcon name="shrink" />Shrink photos</button>}
           <button className="with-icon" disabled={isSaved} onClick={() => keepView(view)}><MenuIcon name="save" />{isSaved ? 'View is saved' : 'Save this view'}</button>
           {!isDefault && <button className="with-icon" onClick={() => { keepView(EMPTY_VIEW); setQuery(''); }}><MenuIcon name="reset" />Reset view</button>}
@@ -359,6 +362,7 @@ export function Inventory() {
           onFailed={() => void reload()}
         />
       )}
+      {slow && manager && flags.slowitems && flags.sales && items && <SlowItems items={items} onClose={() => setSlow(false)} onDone={() => void reload()} />}
       {shrinking && items && <ShrinkPhotos items={items} onClose={() => setShrinking(false)} onDone={() => void reload()} />}
       {labels && <Print onDone={donePrinting}><Labels {...labels} /></Print>}
     </>

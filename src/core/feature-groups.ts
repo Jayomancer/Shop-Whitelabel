@@ -28,6 +28,11 @@ export const FEATURE_GROUPS: { name: string; note: string; keys: FeatureKey[] }[
     keys: ['dashboard', 'expenses', 'reports', 'money', 'books', 'tax', 'usagemeter'],
   },
   {
+    name: 'Automations',
+    note: 'Work the app does by itself. Set the days under the Automations tab.',
+    keys: ['payoutreminders', 'slowitems', 'releaseorders'],
+  },
+  {
     name: 'Menu and look',
     note: 'How the app looks on your screen.',
     keys: ['menuicons', 'menuorder', 'bottombar', 'darkmode'],

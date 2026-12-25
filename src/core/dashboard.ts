@@ -146,7 +146,7 @@ export function salesTrend(invoices: Invoice[], days: number, today: string) {
 }
 
 // ───────────── Needs attention ─────────────
-export type AttentionKey = 'pending' | 'ship' | 'unpaid' | 'low' | 'out' | 'photos' | 'footer';
+export type AttentionKey = 'pending' | 'ship' | 'unpaid' | 'low' | 'out' | 'photos' | 'footer' | 'release' | 'payout' | 'slow';
 export interface Attention {
   key: AttentionKey;
   /** How many things are waiting. A snoozed reminder returns when this grows. */
@@ -174,6 +174,11 @@ export function attention(input: {
   orders?: Order[];
   /** The store page settings; leave out when the viewer cannot change them. */
   page?: Json;
+  /** Confirmed orders the app will cancel within a day. */
+  releasing?: number;
+  payouts?: { name: string; amount: number; count: number }[];
+  /** How many items have not sold for a while. */
+  slow?: number;
   money: (value: number) => string;
 }): Attention[] {
   const list: Attention[] = [];
@@ -183,6 +188,7 @@ export function attention(input: {
   if (input.orders) {
     const pending = input.orders.filter((o) => o.status === 'pending').length;
     add('pending', pending, `${many(pending, 'online order')} waiting for you`, 'Confirm or decline so customers are not left waiting.', 'Review orders', '/orders?status=pending', true);
+    add('release', input.releasing ?? 0, `${many(input.releasing ?? 0, 'unpaid order')} about to be cancelled`, 'Complete the paid ones now. The rest are cancelled and their stock returns.', 'Check orders', '/orders?status=confirmed', true);
     const ship = toFulfil(input.orders).length;
     add('ship', ship, `${many(ship, 'order')} to pack or ship`, 'Mark them packed, shipped or delivered.', 'Pack & ship', '/orders?status=completed');
   }
@@ -198,6 +204,13 @@ export function attention(input: {
     const bare = input.items.filter((i) => i.stock > 0 && !i.photos.length).length;
     add('photos', bare, `${many(bare, 'item')} without a photo`, 'Photos help items sell.', 'Add photos', '/inventory?stock=nophoto');
   }
+  if (input.payouts?.length) {
+    const total = input.payouts.reduce((sum, p) => sum + p.amount, 0);
+    const names = input.payouts.slice(0, 3).map((p) => `${p.name} ${input.money(p.amount)}`).join(', ');
+    const rest = input.payouts.length - 3;
+    add('payout', input.payouts.reduce((sum, p) => sum + p.count, 0), `Pay ${many(input.payouts.length, 'consignor')}, ${input.money(total)}`, `${names}${rest > 0 ? ` and ${rest} more` : ''}.`, 'Pay consignors', '/consignment', true);
+  }
+  add('slow', input.slow ?? 0, `${many(input.slow ?? 0, 'item')} not selling`, 'See suggested lower prices.', 'Review prices', '/inventory?slow=1');
   if (input.page) {
     const missing = footerMissing(input.page);
     add('footer', missing, 'Store footer not finished', `${many(missing, 'detail')} missing, such as address, contact or a shop policy.`, 'Finish footer', '/design');
