@@ -88,9 +88,15 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
   const lines = cartLines(cart, products ?? []);
   const count = lines.reduce((n, l) => n + l.quantity, 0);
 
-  useEffect(() => store(CART, cart), [cart]);
-  useEffect(() => store(SAVED, saved), [saved]);
-  useEffect(() => store(VIEWED, viewed), [viewed]);
+  useEffect(() => {
+    store(CART, cart);
+  }, [cart]);
+  useEffect(() => {
+    store(SAVED, saved);
+  }, [saved]);
+  useEffect(() => {
+    store(VIEWED, viewed);
+  }, [viewed]);
   const openSku = open?.sku;
   // Looking at the designer's preview does not count as viewing.
   useEffect(() => {

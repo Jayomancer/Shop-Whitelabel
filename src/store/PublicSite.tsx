@@ -21,7 +21,9 @@ export function PublicSite() {
   const landing = !!data && data.flags.landing && landingReady(data.config);
   const showLanding = landing && pathname === '/' && !wantsShop(search) && hash !== '#shop';
   // Moving between the home page and the shop starts at the top.
-  useEffect(() => window.scrollTo(0, 0), [showLanding]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [showLanding]);
   // Staff bookmarks such as /sales go to sign-in.
   if (pathname !== '/' && pathname !== '/store') return <Login />;
   if (!data && !error) return <main className="signin"><p>Loading…</p></main>;

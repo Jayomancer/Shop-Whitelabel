@@ -73,8 +73,12 @@ export function Entry({ items, customers, sales, count, ready, failed, reload }:
   const [removed, setRemoved] = useState<{ id: number; text: string; undo: () => void } | null>(null);
   const narrow = useNarrow();
 
-  useEffect(() => keep(LIVE_KEYS.rows, rows), [rows]);
-  useEffect(() => keep(LIVE_KEYS.who, { customer, code }), [customer, code]);
+  useEffect(() => {
+    keep(LIVE_KEYS.rows, rows);
+  }, [rows]);
+  useEffect(() => {
+    keep(LIVE_KEYS.who, { customer, code });
+  }, [customer, code]);
   useEffect(() => {
     if (!removed) return;
     const timer = window.setTimeout(() => setRemoved(null), UNDO_MS);

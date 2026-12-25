@@ -32,7 +32,9 @@ export function DateInput({ value, defaultValue = '', onChange, name, required, 
     return '';
   };
   const problem = problemWith(text);
-  useEffect(() => box.current?.setCustomValidity(problem), [problem]);
+  useEffect(() => {
+    box.current?.setCustomValidity(problem);
+  }, [problem]);
 
   const keep = (next: string) => {
     setOwn(next);

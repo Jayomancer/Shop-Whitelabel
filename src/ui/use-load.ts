@@ -13,6 +13,8 @@ export function useLoad<T>(load: () => Promise<T>) {
       setError(errorText(e));
     }
   }, [load]);
-  useEffect(() => void reload(), [reload]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
   return { data, error, reload };
 }

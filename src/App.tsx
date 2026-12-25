@@ -75,7 +75,9 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
       setError(errorText(e));
     }
   }, [userId, email]);
-  useEffect(() => void reload(), [reload]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
   const [menu, setMenu] = useState<MenuLayout>(EMPTY_MENU);
   const [panel, setPanel] = useState<'arrange' | 'more' | null>(null);
   const arranging = typeof state === 'object' && !!state?.flags.menuorder;
@@ -86,7 +88,9 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   const onStore = location.pathname === '/store' || (location.pathname === '/' && location.search.includes('p='));
   const canDarken = typeof state === 'object' && !!state?.flags.darkmode && !onStore;
   const [dark, toggleDark] = useDarkMode(canDarken);
-  useEffect(() => setPanel(null), [location.pathname]);
+  useEffect(() => {
+    setPanel(null);
+  }, [location.pathname]);
   const newTrades = useNewCount(typeof state === 'object' && !!state?.flags.trade && !onStore, location.pathname, countNewTrades);
   const newSells = useNewCount(typeof state === 'object' && !!state?.flags.sellrequests && state.role !== 'cashier' && !onStore, location.pathname, countNewSellRequests);
 
