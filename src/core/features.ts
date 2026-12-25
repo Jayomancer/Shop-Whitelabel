@@ -21,6 +21,7 @@ export const FEATURES = {
   landing: { label: 'Landing page', step: 3, ready: true },
   ordermods: { label: 'Order changes and refunds', step: 3, ready: true },
   alerts: { label: 'Email alerts', step: 3, ready: true },
+  messenger: { label: 'Messenger button in the online store', step: 3, ready: true },
   wishlist: { label: 'Wishlist', step: 3, ready: true },
   publishtools: { label: 'Publishing tools', step: 3, ready: true },
   referrals: { label: 'Referrals', step: 4, ready: true },

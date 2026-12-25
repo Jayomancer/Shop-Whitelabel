@@ -981,3 +981,24 @@ table.plain .sum td { font-weight: 700; }
 details.card:not([open]) { padding-block: 14px; }
 details.card:not([open]) > summary { margin: 0; }
 @media (max-width: 520px) { fieldset.fields.entry { grid-template-columns: minmax(0, 1fr); } }
+
+/* Messenger button in the online store */
+.chat-button { position: fixed; left: 12px; bottom: 16px; z-index: 3; padding: 12px 18px; border-radius: 999px; background: var(--brand-primary); color: #fff; font-weight: 600; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+@media (max-width: 720px) { .chat-button.above-cart { bottom: 84px; } }
+
+/* Online store filters: one line on computers, folded on phones */
+.shop-filters .more-filters { display: contents; }
+.shop-filters .fold { display: none; }
+.product-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) {
+  .shop-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .shop-filters > :first-child { grid-column: 1 / -1; width: 100%; }
+  .shop-filters > select, .shop-filters .more-filters > select { width: 100%; min-width: 0; }
+  .shop-filters .fold { display: block; }
+  .shop-filters .more-filters { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .shop-filters .more-filters.folded { display: none; }
+  .shop-filters .price-range, .shop-filters .more-filters > button { grid-column: 1 / -1; }
+  .shop-filters .price-range input { flex: 1; min-width: 0; }
+  .product-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .product-actions > .accent { grid-column: 1 / -1; }
+}

@@ -177,3 +177,8 @@ export function setIn(config: Json, path: string[], value: unknown): Json {
   const [key, ...rest] = path;
   return { ...config, [key!]: rest.length ? setIn(obj(config[key!]), rest, value) : value };
 }
+
+/** The shop's Messenger link: the one saved in Page design, else the one in the shop's settings file. */
+export function messengerLink(config: Json, fallback = ''): string {
+  return link(obj(obj(config.landing).contact).messenger) || link(obj(config.legal).messenger) || link(fallback);
+}

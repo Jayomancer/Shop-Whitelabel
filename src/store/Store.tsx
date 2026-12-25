@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import shop from '@shop';
 import { matches } from '../core/format';
-import { announcements, DEFAULT_STORE_SECTIONS, list, num, obj, text, type Json, link } from '../core/page';
+import { announcements, DEFAULT_STORE_SECTIONS, list, num, obj, text, type Json, messengerLink } from '../core/page';
 import { addViewed, cartLines, inPriceRange, readCart, savedStrings, setQuantity, sortProducts, type CartRow, type Product, type Sort } from '../core/store';
 import { loadPageConfig } from '../data/pages';
 import { listProducts } from '../data/store';
@@ -52,6 +52,8 @@ interface Props {
   /** Visitors may ask the shop to sell an item for them. */
   sell?: boolean;
   live?: boolean;
+  /** Shows the Messenger button and "Ask about this item". */
+  messenger?: boolean;
   referrals?: boolean;
   staff: boolean;
   /** Price filter, photo zoom, suggestions, recently viewed and remembered details. */
@@ -60,10 +62,11 @@ interface Props {
   preview?: Json;
 }
 
-export function Store({ wishlist, changes, sell = false, trade = false, live = false, referrals = false, staff, extras = true, preview }: Props) {
+export function Store({ wishlist, changes, sell = false, trade = false, live = false, messenger = false, referrals = false, staff, extras = true, preview }: Props) {
   const { data: published } = useLoad(loadSettings);
   const config = preview ?? published ?? {};
   const w = words(config, shop.name);
+  const chat = messengerLink(config, shop.messenger);
   const catalog = obj(config.catalog);
   const landingOn = obj(config.landing).enabled === true;
   const banner = obj(config.banner);
@@ -75,6 +78,8 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
   const [chosenSort, setSort] = useState<Sort | null>(null);
   const [chosenAvailable, setAvailableOnly] = useState<boolean | null>(null);
   const [savedOnly, setSavedOnly] = useState(false);
+  // On phones the extra filters stay folded until asked for.
+  const [folded, setFolded] = useState(true);
   const [more, setMore] = useState(0);
   const [cart, setCart] = useState<CartRow[]>(() => readCart(stored(CART)));
   const [saved, setSaved] = useState(() => savedStrings(stored(SAVED)));
@@ -113,6 +118,7 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
   const pageSize = num(catalog.pageSize, 24, 8, 96);
   const limit = pageSize + more;
   const filtering = !!(query.trim() || category || savedOnly || (priceFilter && (min || max)));
+  const active = [chosenSort !== null, chosenAvailable !== null, savedOnly, priceFilter && !!(min || max)].filter(Boolean).length;
   const custom = list(config.sections);
   const sections = (custom.length ? custom : DEFAULT_STORE_SECTIONS).filter((s) => s.enabled !== false);
   // Every product must stay reachable, even if the "All products" section was removed.
@@ -164,12 +170,14 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
         <p>{text(banner.subtitle, shop.tagline)}</p>
       </section>
       <main>
-        <div className="filters">
+        <div className="filters shop-filters">
           <SearchBox label="Search products" placeholder="Search products" value={query} onChange={(text) => setQuery(text)} />
           <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c}>{c}</option>)}
           </select>
+          <button type="button" className="fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? 'Filters' : 'Hide filters'}{folded && active > 0 ? ` (${active})` : ''}</button>
+          <div className={folded ? 'more-filters folded' : 'more-filters'}>
           <select aria-label="Show" value={availableOnly ? 'available' : 'all'} onChange={(e) => setAvailableOnly(e.target.value === 'available')}>
             <option value="available">Available</option>
             <option value="all">All items</option>
@@ -187,6 +195,7 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
             </div>
           )}
           {wishlist && <button aria-pressed={savedOnly} className={savedOnly ? 'primary' : ''} onClick={() => setSavedOnly(!savedOnly)}>♥ {w('wishlist', 'list')} ({saved.length})</button>}
+          </div>
         </div>
         {error && <p className="error" role="alert">We could not load the products. <button onClick={() => void reload()}>Try again</button></p>}
         {!products && !error && <p className="muted">Loading products…</p>}
@@ -240,7 +249,8 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
           wishlist={wishlist}
           words={w}
           trade={trade}
-          messenger={link(obj(obj(config.landing).contact).messenger)}
+          messenger={chat}
+          ask={messenger}
           saved={saved.includes(open.sku)}
           onSave={() => setSaved((s) => (s.includes(open.sku) ? s.filter((x) => x !== open.sku) : [...s, open.sku]))}
           onAdd={() => add(open)}
@@ -251,6 +261,7 @@ export function Store({ wishlist, changes, sell = false, trade = false, live = f
         />
       )}
       {count > 0 && !panel && <button className="primary floating-cart" onClick={() => { show(null); setPanel('cart'); }}>View cart ({count}), {amount(lines.reduce((s, l) => s + l.total, 0))}</button>}
+      {messenger && chat && !open && !panel && !preview && <a className={count > 0 ? 'chat-button above-cart' : 'chat-button'} href={chat} target="_blank" rel="noopener noreferrer">Message us</a>}
       {live && !panel && !preview && <LiveButton config={config} />}
       {sell && !preview && params.get('sell') && (
         <Dialog title="Sell your item with us" onClose={() => selling(false)}>

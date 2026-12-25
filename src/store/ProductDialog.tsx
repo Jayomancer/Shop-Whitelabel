@@ -15,6 +15,8 @@ interface Props {
   saved: boolean;
   trade: boolean;
   messenger: string;
+  /** Shows "Ask about this item". */
+  ask?: boolean;
   onSave: () => void;
   onAdd: () => void;
   onClose: () => void;
@@ -24,7 +26,7 @@ interface Props {
   onOpen: (sku: string) => void;
 }
 
-export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, onSave, onAdd, onClose, words: w, extras, products, onOpen }: Props) {
+export function ProductDialog({ product, inCart, wishlist, saved, trade, messenger, ask, onSave, onAdd, onClose, words: w, extras, products, onOpen }: Props) {
   const [photo, setPhoto] = useState(0);
   const [contact, setContact] = useState('');
   const [trap, setTrap] = useState('');
@@ -47,6 +49,18 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
       setMessage({ text: errorText(err), bad: true });
     }
     setBusy(false);
+  }
+
+  /** Messenger cannot be filled in from a link, so the question is copied to paste there. */
+  async function askSeller() {
+    const text = `Hi! Is this still available? ${product.name}: ${location.origin}/share/${encodeURIComponent(product.sku)}`;
+    window.open(messenger, '_blank', 'noopener');
+    try {
+      await navigator.clipboard.writeText(text);
+      setMessage({ text: 'Message copied. Paste it in Messenger.', bad: false });
+    } catch {
+      /* copying is not allowed here */
+    }
   }
 
   async function share() {
@@ -82,10 +96,11 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
         </div>
         <p className="muted">{[product.category, product.condition, product.sku].filter(Boolean).join(', ')}</p>
         {product.description && <p className="description">{product.description}</p>}
-        <div className="row">
+        <div className="product-actions">
           {!soldOut && <button className="accent" disabled={inCart >= product.stock} onClick={onAdd}>{inCart >= product.stock ? 'All in your cart' : inCart ? `Add another (${inCart} in cart)` : 'Add to cart'}</button>}
           {wishlist && <button aria-pressed={saved} onClick={onSave}>{saved ? w('wishlist', 'saved') : w('wishlist', 'save')}</button>}
           <button onClick={() => void share()}>Share</button>
+          {ask && messenger && <button onClick={() => void askSeller()}>Ask about this item</button>}
           {trade && <button aria-expanded={offering} onClick={() => setOffering(!offering)}>{w('trade', 'btn')}</button>}
         </div>
         {offering && <TradeForm product={product} messenger={messenger} words={w} />}

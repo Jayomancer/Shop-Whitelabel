@@ -83,3 +83,8 @@ export function supplierNames(items: { supplierName: string }[], more: string[] 
 
 /** How many items name this supplier or consignor. */
 export const supplierCount = (items: { supplierName: string }[], name: string) => items.filter((i) => i.supplierName.trim().toLowerCase() === name.trim().toLowerCase()).length;
+
+/** Demo items that came with the app: every picture is one of the app's own sample pictures. */
+export function sampleItems(items: Item[]): Item[] {
+  return items.filter((i) => i.photos.length > 0 && i.photos.every((url) => url.includes('/assets/samples/')));
+}

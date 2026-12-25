@@ -10,6 +10,8 @@ export interface ShopConfig {
   theme: Theme;
   /** A Google Font used for headings. */
   headingFont: string;
+  /** Messenger link used until one is saved in Page design. */
+  messenger?: string;
   currency: string;
   locale: string;
   /** Starting product categories. Staff settings in the database replace them. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import shop from '@shop';
-import { landingReady, link, obj, wantsShop, type Json } from '../core/page';
+import { landingReady, messengerLink, wantsShop, type Json } from '../core/page';
 import { loadPageConfig } from '../data/pages';
 import { loadPublicFlags } from '../data/store';
 import { words } from '../core/wording';
@@ -31,9 +31,9 @@ export function PublicSite() {
   if (!data) return <Store wishlist={false} changes={false} staff={false} />;
   const { flags, config } = data;
   if (showLanding) return <LandingPage config={config} staff={false} live={flags.live} />;
-  if (flags.storefront) return <Store wishlist={flags.wishlist} changes={flags.ordermods} sell={flags.sellrequests} trade={flags.trade} live={flags.live} referrals={flags.referrals} extras={flags.storeextras} staff={false} />;
+  if (flags.storefront) return <Store wishlist={flags.wishlist} changes={flags.ordermods} sell={flags.sellrequests} trade={flags.trade} live={flags.live} messenger={flags.messenger} referrals={flags.referrals} extras={flags.storeextras} staff={false} />;
   if (flags.closedlogin) return <Login />;
-  const messenger = link(obj(obj(config.landing).contact).messenger);
+  const messenger = messengerLink(config, shop.messenger);
   const w = words(config, shop.name);
   return (
     <main className="signin">

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { changeCount, editItem, editsProblem, EMPTY_VIEW, filterItems, itemCategories, SORTS, sortItems, STOCK_FILTERS, stockTotals, suppliers, type Edits, type ItemView } from '../core/inventory-view';
 import { itemRows } from '../core/item-import';
 import { errorText } from '../core/format';
-import type { Item } from '../core/items';
+import { sampleItems, type Item } from '../core/items';
 import { deleteItems, listItems, patchItems, saveItemChange } from '../data/api';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
@@ -121,6 +121,13 @@ export function Inventory() {
     void runBulk(() => deleteItems(chosen), `Deleted ${chosen.length}.`);
   }
 
+  const samples = manager ? sampleItems(items ?? []) : [];
+  function removeSamples() {
+    const names = samples.map((i) => `• ${i.name}`).join('\n');
+    if (!window.confirm(`Delete these ${samples.length} sample items? This cannot be undone.\n\n${names}`)) return;
+    void runBulk(() => deleteItems(samples.map((i) => i.sku)), `Deleted ${samples.length} sample items.`);
+  }
+
   function keepView(chosen: ItemView) {
     const next = { ...chosen, layout: view.layout };
     writeDevice('inventoryView', next);
@@ -224,6 +231,13 @@ export function Inventory() {
           <Stat label="Selling value" value={amount(totals.value)} />
           {manager && <Stat label="Cost value" value={amount(totals.cost)} />}
           {manager && <Stat label="Profit if all sold" value={amount(totals.profit)} bad={totals.profit < 0} />}
+        </div>
+      )}
+      {samples.length > 0 && !picked && (
+        <div className="filters card sample-bar">
+          <span>{samples.length === 1 ? '1 sample item is' : `${samples.length} sample items are`} still in your shop, and shoppers can see them.</span>
+          <span className="spacer" />
+          <button className="danger" disabled={bulk.busy} onClick={removeSamples}>Remove sample items</button>
         </div>
       )}
       {pending > 0 && (

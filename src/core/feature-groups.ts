@@ -15,7 +15,7 @@ export const FEATURE_GROUPS: { name: string; note: string; keys: FeatureKey[] }[
   {
     name: 'Online store',
     note: 'What customers see and can do online.',
-    keys: ['storefront', 'landing', 'closedlogin', 'storeextras', 'wishlist', 'ordermods', 'trade', 'sellrequests', 'referrals', 'alerts', 'publishtools'],
+    keys: ['storefront', 'landing', 'closedlogin', 'storeextras', 'messenger', 'wishlist', 'ordermods', 'trade', 'sellrequests', 'referrals', 'alerts', 'publishtools'],
   },
   {
     name: 'People and consignment',

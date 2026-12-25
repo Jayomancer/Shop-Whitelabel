@@ -133,7 +133,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
 
   // Staff can look at the store, and shared product links (/?p=...) open it.
   if (onStore) {
-    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} sell={state.flags.sellrequests} trade={state.flags.trade} live={state.flags.live} referrals={state.flags.referrals} extras={state.flags.storeextras} staff />;
+    return <Store wishlist={state.flags.wishlist} changes={state.flags.ordermods} sell={state.flags.sellrequests} trade={state.flags.trade} live={state.flags.live} messenger={state.flags.messenger} referrals={state.flags.referrals} extras={state.flags.storeextras} staff />;
   }
 
   // A screen shows when its feature is switched on. Cashiers see only their account under Settings.
