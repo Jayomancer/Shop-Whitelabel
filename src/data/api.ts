@@ -73,14 +73,30 @@ async function readAll<T>(table: string, columns: string, orderBy: string): Prom
 // ───────────── Items ─────────────
 type ItemRow = Omit<Item, 'photos' | 'extraCategories'> & { imageUrl: string | null; imageUrls: unknown; extra: string | null };
 
+/** Prices before a drop. Empty while the database does not have them yet. */
+async function loadOldPrices(): Promise<Map<string, number>> {
+  const { data } = await supabase.from('inventory').select('sku,old:old_price').not('old_price', 'is', null);
+  return new Map((data ?? []).map((r) => [String(r.sku), Number(r.old)]));
+}
+
+/** Keeps the price each item had, to show it crossed out. The new prices are already saved, so a problem here is not reported. */
+export async function setOldPrices(items: Item[]): Promise<void> {
+  for (const i of items) await supabase.from('inventory').update({ old_price: i.price }).eq('sku', i.sku);
+}
+
+export async function clearOldPrice(sku: string): Promise<void> {
+  check(await supabase.from('inventory').update({ old_price: null }).eq('sku', sku).select('sku'));
+}
+
 export async function listItems(): Promise<Item[]> {
-  const rows = await readAll<ItemRow>(
+  const [old, rows] = await Promise.all([loadOldPrices(), readAll<ItemRow>(
     'inventory',
     'sku,name,category,costPrice:cost_price,price,stock,isConsigned:is_consigned,supplierName:supplier_name,consignPercent:consign_percent,description,condition:item_condition,imageUrl:image_url,imageUrls:image_urls,extra:extra_categories,createdAt:created_at',
     'sku',
-  );
+  )]);
   return rows.map(({ imageUrl, imageUrls, extra, ...item }) => ({
     ...item,
+    oldPrice: old.get(item.sku) ?? null,
     extraCategories: categoryList('', extra),
     description: item.description ?? '',
     condition: item.condition ?? '',

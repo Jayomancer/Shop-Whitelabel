@@ -4,7 +4,7 @@ import { related, type Product } from '../core/store';
 import { notifyMe } from '../data/store';
 import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
-import { amount } from '../ui/money';
+import { Price } from '../ui/Price';
 import { ProductList } from './ProductList';
 import { TradeForm } from './TradeForm';
 
@@ -91,7 +91,7 @@ export function ProductDialog({ product, inCart, wishlist, saved, trade, messeng
           </div>
         )}
         <div className="row">
-          <span className="price">{amount(product.price)}</span>
+          <Price of={product} />
           <span className="muted">{soldOut ? 'Sold out' : `${product.stock} in stock`}</span>
         </div>
         <p className="muted">{[product.category, product.condition, product.sku].filter(Boolean).join(', ')}</p>

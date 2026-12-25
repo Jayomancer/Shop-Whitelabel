@@ -10,6 +10,8 @@ export interface Product {
   description: string;
   condition: string;
   createdAt: string;
+  /** The price before a drop. */
+  oldPrice?: number | null;
 }
 
 export interface CartRow {

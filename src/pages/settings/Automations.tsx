@@ -7,6 +7,7 @@ import { useApp } from '../../ui/app-context';
 import { Status } from '../../ui/Status';
 import { useAction } from '../../ui/use-action';
 import { useLoad } from '../../ui/use-load';
+import { Backup } from './Backup';
 
 interface Automation {
   flag: FeatureKey;
@@ -20,9 +21,9 @@ interface Automation {
 const LIST: Automation[] = [
   {
     flag: 'releaseorders', days: 'unpaid', title: 'Release unpaid orders',
-    about: 'Every night, confirmed online orders that were not completed in time are cancelled and their stock goes back on sale. Home warns you a day before.',
+    about: 'Every night, confirmed online orders that were not paid in time are cancelled and their stock goes back on sale. Home warns you a day before.',
     label: 'Cancel after this many days',
-    warning: 'The app counts an order as paid only after you press Complete. Complete paid orders first, or they will be cancelled too.',
+    warning: 'Press Mark as paid on every order you were paid for. Paid orders are never cancelled.',
   },
   { flag: 'slowitems', days: 'slow', title: 'Slow-item price drops', about: 'Lists items that are not selling, with a lower price to approve: 10% off, then 20% after twice as long. Never below cost.', label: 'Slow after this many days without a sale' },
   { flag: 'payoutreminders', days: 'payout', title: 'Consignor payout reminders', about: 'Home shows which consignors to pay and how much, once the buyer has paid and the waiting days have passed.', label: 'Remind this many days after the sale' },
@@ -38,6 +39,7 @@ export function Automations() {
     <>
       <Status error={error} loading={!data} onRetry={reload} />
       {data && LIST.map((a) => <Card key={a.flag} automation={a} saved={data.days[a.days]} ready={a.flag !== 'releaseorders' || data.ready} onSaved={reload} />)}
+      <Backup />
     </>
   );
 }

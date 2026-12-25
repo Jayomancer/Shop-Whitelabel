@@ -8,7 +8,23 @@ function check<T>({ data, error }: { data: T; error: { message: string } | null 
 
 type Nullable = 'orderNo' | 'customerName' | 'phone' | 'email' | 'address' | 'notes' | 'invoiceStatus' | 'invoiceNo' | 'refundStatus' | 'adminNote';
 
+/** When each open order was marked as paid, or null while the database does not have that yet. */
+async function loadPaidTimes(): Promise<Map<string, string> | null> {
+  const { data, error } = await supabase.from('online_orders').select('id,at:paid_at').in('status', ['pending', 'confirmed']).not('paid_at', 'is', null);
+  return error ? null : new Map(data.map((r) => [String(r.id), String(r.at)]));
+}
+
+export async function setOrderPaid(orderId: string, paid: boolean): Promise<void> {
+  const rows = check(await supabase.from('online_orders').update({ paid_at: paid ? new Date().toISOString() : null }).eq('id', orderId).in('status', ['pending', 'confirmed']).select('id'));
+  if (!rows?.length) throw new Error('This order was completed or cancelled in the meantime. Refresh the list.');
+}
+
 export async function listOrders(): Promise<Order[]> {
+  const [orders, paid] = await Promise.all([readOrders(), loadPaidTimes()]);
+  return paid ? orders.map((o) => ({ ...o, paidAt: paid.get(o.id) ?? null })) : orders;
+}
+
+async function readOrders(): Promise<Order[]> {
   const rows: Order[] = [];
   for (let from = 0; ; from += 1000) {
     const page = check(

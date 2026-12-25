@@ -16,6 +16,8 @@ const TILES: Record<AttentionKey, [string, string]> = {
   release: ['⏳', 'Expiring'],
   payout: ['🤝', 'To remit'],
   slow: ['🐢', 'Not selling'],
+  post: ['📣', 'To post'],
+  backup: ['💾', 'Backup'],
 };
 
 export function Attention({ list }: { list: Reminder[] }) {

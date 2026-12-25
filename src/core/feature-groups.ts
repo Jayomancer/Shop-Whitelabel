@@ -30,7 +30,7 @@ export const FEATURE_GROUPS: { name: string; note: string; keys: FeatureKey[] }[
   {
     name: 'Automations',
     note: 'Work the app does by itself. Set the days under the Automations tab.',
-    keys: ['payoutreminders', 'slowitems', 'releaseorders'],
+    keys: ['payoutreminders', 'postpicks', 'backupreminder', 'slowitems', 'releaseorders'],
   },
   {
     name: 'Menu and look',

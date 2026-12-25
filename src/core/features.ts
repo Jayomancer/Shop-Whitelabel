@@ -45,6 +45,8 @@ export const FEATURES = {
   consignors: { label: 'Consignor list', step: 4, ready: true },
   usagemeter: { label: 'Space used', step: 4, ready: true },
   payoutreminders: { label: 'Consignor payout reminders', step: 4, ready: true },
+  postpicks: { label: 'What to post today', step: 4, ready: true },
+  backupreminder: { label: 'Weekly backup reminder', step: 4, ready: true },
   slowitems: { label: 'Slow-item price drops', step: 4, ready: true, off: true },
   releaseorders: { label: 'Release unpaid online orders', step: 4, ready: true, off: true },
   books: { label: 'Books & Sales (beta, Philippines)', step: 4, ready: true, off: true },

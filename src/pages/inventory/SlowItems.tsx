@@ -4,11 +4,13 @@ import type { Item } from '../../core/items';
 import { today } from '../../core/sales';
 import { listSales } from '../../data/api';
 import { loadAutomations, lowerPrices } from '../../data/automations';
+import { useApp } from '../../ui/app-context';
 import { Dialog } from '../../ui/Dialog';
 import { amount } from '../../ui/money';
 import { Status } from '../../ui/Status';
 import { useAction } from '../../ui/use-action';
 import { useLoad } from '../../ui/use-load';
+import { CaptionDialog } from './CaptionDialog';
 
 /** Items that have not sold for a while, with a lower price to accept or change. Nothing changes until it is approved. */
 export function SlowItems({ items, onClose, onDone }: { items: Item[]; onClose: () => void; onDone: () => void }) {
@@ -19,6 +21,9 @@ export function SlowItems({ items, onClose, onDone }: { items: Item[]; onClose: 
   const { data, error, reload } = useLoad(load);
   const [chosen, setChosen] = useState<string[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [lowered, setLowered] = useState<string[]>([]);
+  const [captioning, setCaptioning] = useState<Item | null>(null);
+  const { flags } = useApp();
   const save = useAction();
   const list = data ? slowItems(items, data.sales, data.drops, today(), data.days.slow) : [];
   const picked = list.filter((s) => chosen.includes(s.item.sku));
@@ -30,7 +35,8 @@ export function SlowItems({ items, onClose, onDone }: { items: Item[]; onClose: 
     if (wrong) return void save.run(() => Promise.reject(new Error(`Enter a price lower than ${amount(wrong.slow.item.price)} for ${wrong.slow.item.name}`)), '');
     const loss = changes.filter((c) => c.price < c.slow.item.costPrice).length;
     if (!window.confirm(`Lower the price of ${changes.length} ${changes.length === 1 ? 'item' : 'items'}? Shoppers see the new price right away.${loss ? `\n\n${loss} will sell below cost.` : ''}`)) return;
-    await save.run(() => lowerPrices(changes), `Lowered ${changes.length} ${changes.length === 1 ? 'price' : 'prices'}.`);
+    const ok = await save.run(() => lowerPrices(changes), `Lowered ${changes.length} ${changes.length === 1 ? 'price' : 'prices'}.`);
+    if (ok) setLowered(changes.map((c) => c.slow.item.sku));
     setChosen([]);
     setPrices({});
     onDone();
@@ -55,6 +61,14 @@ export function SlowItems({ items, onClose, onDone }: { items: Item[]; onClose: 
           ))}
         </ul>
         <Status message={save.message} />
+        {flags.captions && lowered.length > 0 && (
+          <section className="stack">
+            <h3>Tell your Facebook followers</h3>
+            {items.filter((i) => lowered.includes(i.sku)).map((i) => (
+              <div className="row" key={i.sku}><span>{i.name}</span><button type="button" onClick={() => setCaptioning(i)}>Caption</button></div>
+            ))}
+          </section>
+        )}
         {list.length > 0 && (
           <div className="row">
             <button type="button" onClick={() => setChosen(picked.length ? [] : list.filter((s) => s.suggested !== null).map((s) => s.item.sku))}>{picked.length ? 'Clear' : 'Select all'}</button>
@@ -62,6 +76,7 @@ export function SlowItems({ items, onClose, onDone }: { items: Item[]; onClose: 
           </div>
         )}
       </div>
+      {captioning && <CaptionDialog item={captioning} onClose={() => setCaptioning(null)} />}
     </Dialog>
   );
 }

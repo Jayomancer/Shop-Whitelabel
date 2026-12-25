@@ -22,6 +22,8 @@ export interface Order {
   deliveredAt: string | null;
   adminNote: string;
   createdAt: string;
+  /** When it was marked as paid. Left out until database update 0009 has been run. */
+  paidAt?: string | null;
 }
 
 export interface OrderItem {
@@ -63,9 +65,10 @@ export function orderActions(order: Pick<Order, 'status' | 'refundStatus'>): Ord
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function orderLabel(order: Pick<Order, 'status' | 'refundStatus'>): string {
+export function orderLabel(order: Pick<Order, 'status' | 'refundStatus' | 'paidAt'>): string {
   if (order.refundStatus === 'refunded') return 'Refunded';
   if (order.refundStatus === 'partially_refunded') return 'Partly refunded';
+  if (order.status === 'confirmed' && order.paidAt) return 'Confirmed, paid';
   return capital(order.status);
 }
 

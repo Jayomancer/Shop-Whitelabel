@@ -5,7 +5,7 @@ import { cancelOwnOrder, editOwnOrder, lookupOrder, trackOrder, type Changeable,
 import type { Words } from '../core/wording';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
-import { showDateTime } from '../core/dates';
+import { showDate, showDateTime } from '../core/dates';
 
 export function TrackDialog({ changes, words: w, onClose }: { changes: boolean; words: Words; onClose: () => void }) {
   const [orderNo, setOrderNo] = useState('');
@@ -88,6 +88,8 @@ export function TrackDialog({ changes, words: w, onClose }: { changes: boolean; 
                 ))}
               </ol>
             )}
+            {!cancelled && order.paid && <p className="success">Payment received. Thank you!</p>}
+            {!cancelled && order.pay_by && <p className="hint">Please pay by <strong>{showDate(order.pay_by)}</strong> to keep your order. After that it may be cancelled.</p>}
             <p className="total">Total: {amount(Number(order.total))}</p>
             {change?.can_change && !editing && (
               <div className="stack">

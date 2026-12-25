@@ -1013,3 +1013,13 @@ details.card:not([open]) > summary { margin: 0; }
 .slow-list small { display: block; }
 .slow-list .check input { flex: 0 0 auto; }
 @media (max-width: 640px) { .automation-form label { flex-basis: 100%; } .automation-form button { flex: 1; } }
+
+/* Price drops and post picks */
+.price-drop s { color: var(--muted); font-size: var(--fs-small); font-weight: 400; }
+.product { position: relative; }
+.drop-tag { position: absolute; top: 14px; right: 14px; z-index: 1; padding: 2px 8px; border-radius: 999px; background: #b91c1c; color: #fff; font-size: var(--fs-caption); font-weight: 700; }
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.post-list img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.post-list span { flex: 1; min-width: 0; }
+.post-list strong { display: block; }

@@ -11,10 +11,12 @@ import { readDevice, writeDevice } from '../ui/device';
 import { downloadCsv } from '../ui/download';
 import { Labels } from '../ui/Labels';
 import { amount } from '../ui/money';
+import { Price } from '../ui/Price';
 import { Print } from '../ui/Print';
 import { Stat, Status } from '../ui/Status';
 import { useAction } from '../ui/use-action';
 import { useLoad } from '../ui/use-load';
+import { PostToday } from './inventory/PostToday';
 import { SlowItems } from './inventory/SlowItems';
 import { CaptionDialog } from './inventory/CaptionDialog';
 import { BulkChange } from './BulkChange';
@@ -81,6 +83,7 @@ export function Inventory() {
   const donePrinting = useCallback(() => setLabels(null), []);
   const [importing, setImporting] = useState(params.has('import'));
   const [slow, setSlow] = useState(params.has('slow'));
+  const [posting, setPosting] = useState(params.has('post'));
   const [shrinking, setShrinking] = useState(false);
   // null means not selecting.
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -205,6 +208,7 @@ export function Inventory() {
         <MoreMenu>
           <button className="with-icon" disabled={!items} onClick={() => setImporting(true)}><MenuIcon name="import" />Import items</button>
           <button className="with-icon" disabled={!shown.length} onClick={() => downloadCsv('inventory', itemRows(shown))}><MenuIcon name="download" />Download list</button>
+          {flags.postpicks && flags.captions && <button className="with-icon" disabled={!items} onClick={() => setPosting(true)}><MenuIcon name="download" />What to post today</button>}
           {manager && flags.slowitems && flags.sales && <button className="with-icon" disabled={!items} onClick={() => setSlow(true)}><MenuIcon name="reset" />Slow items</button>}
           {manager && flags.shrinkphotos && <button className="with-icon" disabled={!items} onClick={() => setShrinking(true)}><MenuIcon name="shrink" />Shrink photos</button>}
           <button className="with-icon" disabled={isSaved} onClick={() => keepView(view)}><MenuIcon name="save" />{isSaved ? 'View is saved' : 'Save this view'}</button>
@@ -303,7 +307,7 @@ export function Inventory() {
               <strong>{item.name}</strong>
               <small className="muted meta" title={[item.sku, item.category, item.condition].filter(Boolean).join(', ')}>{[item.sku, item.category, item.condition].filter(Boolean).join(', ')}</small>
               <span className="price-line">
-                <span className="price">{amount(item.price)}</span>
+                <Price of={item} />
                 <small className={item.stock > 0 ? 'muted' : 'error'}>{item.stock > 0 ? `${item.stock} left` : 'Sold out'}</small>
               </span>
               {picked ? (
@@ -362,6 +366,7 @@ export function Inventory() {
           onFailed={() => void reload()}
         />
       )}
+      {posting && flags.postpicks && flags.captions && items && <PostToday items={items} onClose={() => setPosting(false)} />}
       {slow && manager && flags.slowitems && flags.sales && items && <SlowItems items={items} onClose={() => setSlow(false)} onDone={() => void reload()} />}
       {shrinking && items && <ShrinkPhotos items={items} onClose={() => setShrinking(false)} onDone={() => void reload()} />}
       {labels && <Print onDone={donePrinting}><Labels {...labels} /></Print>}

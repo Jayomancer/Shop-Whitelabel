@@ -1,7 +1,7 @@
 /** Rules for the automations: slow items, consignor payouts and unpaid orders. */
 import type { ConsignRow } from './consign';
 import { dayKey } from './finance';
-import type { Item } from './items';
+import { sampleItems, type Item } from './items';
 import type { SaleRow } from './sales';
 
 export interface AutomationDays {
@@ -59,6 +59,33 @@ export function slowItems(items: Item[], sales: SaleRow[], drops: PriceDrops, to
     })
     .sort((a, b) => b.days - a.days || a.item.sku.localeCompare(b.item.sku));
 }
+
+/** Adds today for these codes and forgets days older than `keep`, so the saved list stays small. */
+export function addDay(saved: PriceDrops, skus: string[], today: string, keep: number): PriceDrops {
+  const recent = Object.entries(saved).filter(([, day]) => daysBetween(String(day), today) <= keep);
+  return { ...Object.fromEntries(recent), ...Object.fromEntries(skus.map((sku) => [sku, today])) };
+}
+
+export const isDropped = (i: Pick<Item, 'price' | 'oldPrice'>) => !!i.oldPrice && i.oldPrice > i.price;
+
+export const POSTS_A_DAY = 3;
+/**
+ * What to post on Facebook today: price drops first, then items never posted (newest first), then the ones posted
+ * longest ago. An item rests for 14 days after a post. Fewer are picked once some were posted today.
+ */
+export function postPicks(items: Item[], posted: PriceDrops, today: string): Item[] {
+  const left = POSTS_A_DAY - Object.values(posted).filter((day) => day === today).length;
+  if (left <= 0) return [];
+  const samples = new Set(sampleItems(items));
+  const rank = (i: Item) => (isDropped(i) ? 0 : posted[i.sku] ? 2 : 1);
+  return items
+    .filter((i) => i.stock > 0 && i.price > 0 && i.photos.length > 0 && !samples.has(i) && (!posted[i.sku] || daysBetween(posted[i.sku]!, today) >= 14))
+    .sort((a, b) => rank(a) - rank(b) || (posted[a.sku] ?? '').localeCompare(posted[b.sku] ?? '') || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || a.sku.localeCompare(b.sku))
+    .slice(0, left);
+}
+
+/** True when the last backup was a week ago or more, or never made. */
+export const backupDue = (last: string, today: string) => !/^\d{4}-\d{2}-\d{2}$/.test(last) || daysBetween(last, today) >= 7;
 
 /** Consignors to pay now: the buyer paid, the consignor was not paid, and the waiting days have passed. */
 export function payoutsDue(rows: ConsignRow[], today: string, wait: number) {

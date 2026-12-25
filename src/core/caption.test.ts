@@ -13,3 +13,7 @@ test('empty details are left out and long descriptions are cut at a word', () =>
   expect(text).not.toContain('Only 1');
   expect(text).toContain('word…');
 });
+
+test('an old price makes it a price-drop post', () => {
+  expect(itemCaption({ name: 'SSD', sku: 'S1', condition: '', description: '', stock: 5 }, '₱90.00', 'https://x', '₱100.00')).toMatch(/^PRICE DROP! SSD\n\nNow ₱90.00 \(was ₱100.00\)\n\n/);
+});

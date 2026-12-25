@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { attention, onlineSummary, PERIOD_NAMES, PERIODS, periodRange, summary, type Period, type Range } from '../core/dashboard';
-import { payoutsDue, releasingSoon, slowItems, USUAL_DAYS } from '../core/automations';
+import { backupDue, payoutsDue, postPicks, releasingSoon, slowItems, USUAL_DAYS } from '../core/automations';
 import { consignRows } from '../core/consign';
 import { showDate } from '../core/dates';
 import { groupInvoices, today } from '../core/sales';
@@ -40,12 +40,15 @@ export function Home() {
       manager && flags.consignment ? loadConsignment() : { settlements: [], items: [], defaults: {} },
       manager && flags.storefront ? loadPageConfig() : undefined,
       // Reminders use the usual days if the saved ones cannot be read.
-      manager && (flags.payoutreminders || flags.slowitems || flags.releaseorders) ? loadAutomations().catch(() => ({ days: USUAL_DAYS, drops: {} })) : undefined,
+      manager && (flags.payoutreminders || flags.slowitems || flags.releaseorders || flags.postpicks || flags.backupreminder) ? loadAutomations().catch(() => ({ days: USUAL_DAYS, drops: {}, posted: {}, backup: today() })) : undefined,
       flags.releaseorders && flags.sales ? loadConfirmedTimes() : null,
     ]);
     return { items, invoices: groupInvoices(sales), expenses, orders, consignment, page,
       releasing: confirmed ? releasingSoon(confirmed, auto?.days.unpaid ?? USUAL_DAYS.unpaid) : 0,
       payouts: auto && flags.payoutreminders && flags.consignment && flags.sales ? payoutsDue(consignRows(sales, consignment), today(), auto.days.payout) : [],
+      posts: auto && flags.postpicks && flags.captions && flags.inventory ? postPicks(items, auto.posted, today()).length : 0,
+      // An empty shop has nothing to back up yet.
+      backup: !!auto && flags.backupreminder && sales.length > 0 && backupDue(auto.backup, today()),
       slow: auto && flags.slowitems && flags.inventory && flags.sales ? slowItems(items, sales, auto.drops, today(), auto.days.slow).filter((s) => s.suggested !== null).length : 0,
     };
   }, [flags, manager]);
@@ -96,6 +99,8 @@ export function Home() {
     releasing: data.releasing,
     payouts: data.payouts,
     slow: data.slow,
+    posts: data.posts,
+    backup: data.backup,
     money: amount,
   });
   const profit = manager && flags.reports;

@@ -1,5 +1,6 @@
+import { isDropped } from '../core/automations';
 import type { Product } from '../core/store';
-import { amount } from '../ui/money';
+import { Price } from '../ui/Price';
 
 export function ProductList({ products, onOpen }: { products: Product[]; onOpen: (sku: string) => void }) {
   return (
@@ -7,10 +8,11 @@ export function ProductList({ products, onOpen }: { products: Product[]; onOpen:
       {products.map((p) => (
         <li key={p.sku}>
           <button className="card product" onClick={() => onOpen(p.sku)}>
+            {isDropped(p) && p.stock > 0 && <span className="drop-tag">Price drop</span>}
             {p.photos[0] ? <img src={p.photos[0]} alt="" loading="lazy" /> : <span className="no-photo">No photo</span>}
             <strong>{p.name}</strong>
             <small className="muted">{[p.category, p.condition].filter(Boolean).join(', ')}</small>
-            <span className="price">{amount(p.price)}</span>
+            <Price of={p} />
             <small>{p.stock > 0 ? `${p.stock} in stock` : 'Sold out'}</small>
           </button>
         </li>

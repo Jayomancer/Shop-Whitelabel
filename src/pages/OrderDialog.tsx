@@ -1,7 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
 import { fulfillmentMoves, orderActions, orderLabel, refundable, type Fulfillment, type Order, type OrderAction, type OrderItem, type Refund } from '../core/orders';
-import { loadOrderLines, recordRefund, runOrderAction, saveAdminNote, setFulfillment } from '../data/orders';
+import { loadOrderLines, recordRefund, runOrderAction, saveAdminNote, setFulfillment, setOrderPaid } from '../data/orders';
 import { Dialog } from '../ui/Dialog';
 import { amount } from '../ui/money';
 import { useLoad } from '../ui/use-load';
@@ -117,6 +117,7 @@ export function OrderDialog({ order, onClose, onChanged, onPrint }: Props) {
             </ul>
           </div>
         )}
+        {order.paidAt && <p className="success">Paid {when(order.paidAt)}</p>}
         <p className="muted">Submitted {when(order.createdAt)}. Packed: {when(order.packedAt)}. Shipped: {when(order.shippedAt)}. Delivered: {when(order.deliveredAt)}.</p>
         <label>Admin note (customers cannot see this)<textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <button disabled={busy || note === order.adminNote} onClick={() => void run(() => saveAdminNote(order.id, note), 'Note saved.')}>Save note</button>
@@ -136,6 +137,9 @@ export function OrderDialog({ order, onClose, onChanged, onPrint }: Props) {
           <div className="row">
             {moves.next && <button className="primary" disabled={busy} onClick={() => move(moves.next!)}>Mark {moves.next}</button>}
             {moves.back && <button disabled={busy} onClick={() => move(moves.back!)}>Back to {moves.back}</button>}
+            {order.paidAt !== undefined && (order.status === 'pending' || order.status === 'confirmed') && (
+              <button disabled={busy} onClick={() => void run(() => setOrderPaid(order.id, !order.paidAt), order.paidAt ? 'Marked as not paid.' : 'Marked as paid.')}>{order.paidAt ? 'Mark as not paid' : 'Mark as paid'}</button>
+            )}
             {orderActions(order).map((a) => (
               <button key={a} className={a === 'confirm' || a === 'complete' ? 'primary' : a === 'refund' ? '' : 'danger'} disabled={busy} onClick={() => act(a)}>{ACTION_LABELS[a]}</button>
             ))}

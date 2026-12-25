@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../ui/app-context';
 import { Banner } from '../ui/Banner';
 import { Account } from './settings/Account';
@@ -13,6 +14,7 @@ import { Wording } from './settings/Wording';
 
 export function Settings() {
   const { role, flags } = useApp();
+  const [params] = useSearchParams();
   // Cashiers only manage their own sign-in.
   const tabs = role === 'cashier'
     ? ([['account', 'My account']] as const)
@@ -23,7 +25,7 @@ export function Settings() {
         ...(flags.tax ? [['tax', 'Tax (BIR)'] as const] : []),
         ['account', 'My account'],
       ] as const);
-  const [tab, setTab] = useState<string>(tabs[0][0]);
+  const [tab, setTab] = useState<string>(() => tabs.find(([key]) => key === params.get('tab'))?.[0] ?? tabs[0][0]);
   return (
     <>
       <Banner title="Settings">Set up how your shop looks and works.</Banner>

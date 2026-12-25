@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { errorText } from '../core/format';
+import { isDropped } from '../core/automations';
 import { itemHints } from '../core/hints';
 import { itemProblem, MAX_PHOTOS, nextTypeNumber, suggestSku, supplierCount, supplierNames, takenCode, typeCodes, usualType, type Item } from '../core/items';
-import { createItem, createItems, deleteItem, updateItem, uploadPhoto } from '../data/api';
+import { createItem, createItems, deleteItem, clearOldPrice, updateItem, uploadPhoto } from '../data/api';
 import { loadConsignorDefaults } from '../data/consign';
 import { readDevice, writeDevice } from '../ui/device';
 import { NamePicker } from '../ui/NamePicker';
@@ -161,6 +162,12 @@ export function ItemForm({ item, items, categories, onClose, onSaved, start }: P
             <label>Supplier or consignor<input value={form.supplierName} onChange={(e) => set('supplierName', e.target.value)} /></label>
           )}
         </div>
+        {item && isDropped(item) && (
+          <div className="row hint">
+            <span>Shoppers see the old price, {amount(item.oldPrice!)}, crossed out.</span>
+            <button type="button" disabled={busy} onClick={() => void run(async () => { await clearOldPrice(item.sku); return ['The price drop tag was removed.', [item.sku]]; })}>Remove tag</button>
+          </div>
+        )}
         {!item && types.length === 0 && <small className="muted">To number items like J08-1, add a code type in Settings, under Categories.</small>}
         {taken && <p className="error" role="alert">{taken.sku} is already used by {taken.name}.</p>}
         {!taken && numbered.length > 0 && (

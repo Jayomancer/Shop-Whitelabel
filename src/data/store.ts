@@ -11,15 +11,34 @@ export async function loadPublicFlags(): Promise<Flags> {
   return resolveFlags(data);
 }
 
+const COLUMNS = 'sku,name,category,price,stock,image_url,image_urls,description,created_at,item_condition,extra_categories';
+interface ProductRow {
+  sku: string;
+  name: string;
+  category: string | null;
+  price: number;
+  stock: number;
+  image_url: string | null;
+  image_urls: unknown;
+  description: string | null;
+  created_at: string | null;
+  item_condition: string | null;
+  extra_categories: string | null;
+  old_price?: number | null;
+}
+
 export async function listProducts(): Promise<Product[]> {
   const products: Product[] = [];
+  let oldPrices = true;
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from('public_store_products')
-      .select('sku,name,category,price,stock,image_url,image_urls,description,created_at,item_condition,extra_categories')
-      .order('sku')
-      .range(from, from + 999);
-    if (error) throw new Error(error.message);
+    const read = (columns: string) => supabase.from('public_store_products').select(columns).order('sku').range(from, from + 999).overrideTypes<ProductRow[], { merge: false }>();
+    let { data, error } = await read(oldPrices ? `${COLUMNS},old_price` : COLUMNS);
+    // A database without update 0009 has no old prices; the store works without them.
+    if (error && oldPrices) {
+      oldPrices = false;
+      ({ data, error } = await read(COLUMNS));
+    }
+    if (error || !data) throw new Error(error?.message ?? 'No answer');
     for (const row of data) {
       products.push({
         sku: row.sku,
@@ -32,6 +51,7 @@ export async function listProducts(): Promise<Product[]> {
         description: plainText(row.description ?? ''),
         condition: row.item_condition ?? '',
         createdAt: row.created_at ?? '',
+        oldPrice: row.old_price ? Number(row.old_price) : null,
       });
     }
     if (data.length < 1000) return products;
@@ -67,6 +87,9 @@ export interface Tracked {
   total: number;
   fulfillment_status: string | null;
   sales_status: string | null;
+  /** Left out until database update 0009 has been run. */
+  paid?: boolean;
+  pay_by?: string | null;
 }
 
 export async function trackOrder(orderNo: string, phone: string): Promise<Tracked> {
